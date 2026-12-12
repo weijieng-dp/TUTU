@@ -13,6 +13,8 @@ All rights reserved.
 /*____________________________________________________________________________*/
 #include "pch.h"
 #include "BroadPhaseGrid.h"
+#include <algorithm>
+#include <cmath>
 
 // Hash helper for storing unique pairs
 struct PairHash {
@@ -28,6 +30,7 @@ void BroadPhaseGrid::Clear(){
     for (auto& row : rowBits) row.second.reset();
     for (auto& col : colBits) col.second.reset();
     entityBounds.clear();
+    gridEntities.clear();
 }
 
 // Convert world-space position to grid cell index
@@ -35,8 +38,10 @@ std::pair<int, int> BroadPhaseGrid::WorldToCell(const Vec2& pos){
 
     // bottom-left of the grid tile starts from 0, 0
     // the offset helps shift the center of 0, 0 grid to 0, 0
-    int col = static_cast<int>((pos.x - GRID_CELL_SIZE / 2) / GRID_CELL_SIZE);
-    int row = static_cast<int>((pos.y - GRID_CELL_SIZE / 2) / GRID_CELL_SIZE);
+    // floor, not a plain int cast: the cast rounds toward zero, so -0.9 and +0.9 both became
+    // cell 0 and the cell around the origin was twice as wide/tall as the others.
+    int col = static_cast<int>(std::floor((pos.x - GRID_CELL_SIZE / 2) / GRID_CELL_SIZE));
+    int row = static_cast<int>(std::floor((pos.y - GRID_CELL_SIZE / 2) / GRID_CELL_SIZE));
 
 
     //int col = static_cast<int>((pos.x + (GRID_COLS / 2) * GRID_CELL_SIZE) / GRID_CELL_SIZE);
@@ -82,10 +87,12 @@ void BroadPhaseGrid::UpdateEntity(Registry& registry, int e){
         it->second = { minRow, maxRow, minCol, maxCol };
     }
     else {
-        rowBits.insert({ e , std::bitset<MAX_ENTITIES>{} });
-        colBits.insert({ e , std::bitset<MAX_ENTITIES>{} });
-        
+        // Note: rowBits/colBits are keyed by row/column index and are created on demand by
+        // rowBits[y] / colBits[x] below. This used to insert an entry keyed by the ENTITY id,
+        // which added an empty row and column per collider ever seen and made
+        // GetCandidatePairs (rows x cols) slower the longer a scene ran.
         entityBounds.insert({ e , { minRow, maxRow, minCol, maxCol } });
+        gridEntities.push_back(e);
     }
 
     // Set new bits
@@ -117,6 +124,7 @@ void BroadPhaseGrid::RemoveEntity(int e){
 void BroadPhaseGrid::GetCandidatePairs(std::vector<std::pair<EntityRegistry::Entity, EntityRegistry::Entity>>& outPairs){
     auto const & physStorage = CEO::Get<Registry>()->GetStorage<PhysicsComponent>();
     auto const& hierStorage = CEO::Get<Registry>()->GetStorage<HierarchyComponnent>();
+    auto const& collStorage = CEO::Get<Registry>()->GetStorage<CollisionComponent>();
     outPairs.clear();
     //std::unordered_set<std::pair<int, int>, PairHash> uniquePairs;
 
@@ -129,37 +137,54 @@ void BroadPhaseGrid::GetCandidatePairs(std::vector<std::pair<EntityRegistry::Ent
         return false;
         };
 
-    for (auto& row: rowBits) {
+    // Cheap AABB reject using the bounds CollisionSystem::Update computed this step, done
+    // before the hierarchy walk in findPhysicsComp. A little slack covers objects that get
+    // pushed by resolution later in the same step. Touching counts as overlapping.
+    constexpr float boundsSlack = 2.f;
+    auto boundsOverlap = [&](EntityRegistry::Entity a, EntityRegistry::Entity b)->bool {
+        const CollisionComponent* ca = collStorage->Get(a);
+        const CollisionComponent* cb = collStorage->Get(b);
+        if (!ca || !cb) return true; // let the narrow phase decide
+        return !(ca->worldMax.x + boundsSlack < cb->worldMin.x || cb->worldMax.x + boundsSlack < ca->worldMin.x ||
+                 ca->worldMax.y + boundsSlack < cb->worldMin.y || cb->worldMax.y + boundsSlack < ca->worldMin.y);
+        };
 
-        if (!row.second.any()) continue; // skip empty rows
+    // Only visit rows/columns that actually hold something
+    std::vector<const std::bitset<MAX_ENTITIES>*> rows, cols;
+    for (auto& row : rowBits) if (row.second.any()) rows.push_back(&row.second);
+    for (auto& col : colBits) if (col.second.any()) cols.push_back(&col.second);
 
-        for (auto& col: colBits) {
+    std::vector<int> entities;
+    entities.reserve(32);
+    for (auto const* row : rows) {
+        for (auto const* col : cols) {
 
-            if (!col.second.any()) continue; // skip empty columns
+            std::bitset<MAX_ENTITIES> intersection = *row & *col;
+            if (!intersection.any()) continue; // skip empty cells
 
-            std::bitset<MAX_ENTITIES> intersection = row.second & col.second;
-            if (!intersection.any()) continue; // skip empty intersections
-
-            // Collect entities in this intersection
-            std::vector<int> entities;
-            entities.reserve(16);
-            for (int i = 0; i < MAX_ENTITIES; ++i){
-                if (intersection.test(i)){
-                    entities.push_back(i);
-                }
+            // Collect entities in this cell (scan only entities that were inserted)
+            entities.clear();
+            for (int e : gridEntities) {
+                if (intersection.test(e)) entities.push_back(e);
             }
 
-            // Add unique candidate pairs
             for (size_t i = 0; i < entities.size(); ++i){
                 for (size_t j = i + 1; j < entities.size(); ++j){
                     int a = entities[i], b = entities[j];
                     if (a > b) std::swap(a, b);
+                    if (!boundsOverlap(a, b)) continue;
                     if (findPhysicsComp(a) || findPhysicsComp(b))
                         outPairs.emplace_back(a, b);
                 }
             }
         }
     }
+
+    // Two colliders that share several cells are found once per shared cell. Keep one copy,
+    // otherwise they are resolved several times per step and OnCollisionEnter /
+    // OnTriggerEnter fire more than once (e.g. double hits).
+    std::sort(outPairs.begin(), outPairs.end());
+    outPairs.erase(std::unique(outPairs.begin(), outPairs.end()), outPairs.end());
 
     // Copy unique pairs to output
     //outPairs.reserve(uniquePairs.size());

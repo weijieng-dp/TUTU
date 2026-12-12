@@ -53,6 +53,10 @@ static void init(); static void preloopmisc();
 static void free(); static void postloopmisc();
 
 static const float fixedDeltaTime = 1.0f / 60.0f;
+// Most fixed steps to run in one frame. After a slow frame the game used to run up to 15
+// physics/collision steps to catch up, which made the next frame slow too (stutter that
+// feeds itself). Past this cap the game briefly runs in slow motion instead.
+static const int maxFixedStepsPerFrame = 4;
 static float accumulator = 0.0f;
 /*                                                   objects with file scope
 ----------------------------------------------------------------------------- */
@@ -269,7 +273,7 @@ static void Loop(float dt) {
 	if (accumulator >= fixedDeltaTime) {
 		int counter = 0;
 			do {
-				if (counter == 60)
+				if (counter == maxFixedStepsPerFrame)
 				{
 					accumulator = 0;
 					break;

@@ -19,7 +19,11 @@ All rights reserved.
 #include <array>
 #include <unordered_map>
 
-constexpr int GRID_CELL_SIZE = 2080 + 320 + 160;
+// Cell size in world units. Keep it around 2x the size of a typical moving collider
+// (enemy / projectile / tile). It used to be 2080 + 320 + 160 (= one whole room), which put
+// every wall, enemy and projectile in a room into the same cell and made the broad phase
+// test almost every pair. Tune this if needed: smaller = fewer pairs, more cells.
+constexpr int GRID_CELL_SIZE = 640;
 constexpr int MAX_ENTITIES = 2048;
 
 class BroadPhaseGrid {
@@ -44,6 +48,10 @@ private:
         int minCol, maxCol;
     };
     std::unordered_map<int, EntityGridBounds> entityBounds;
+
+    // Entities inserted since the last Clear(), so pair generation only scans these
+    // instead of all MAX_ENTITIES bits of every cell.
+    std::vector<int> gridEntities;
 
     // Internal helpers
     std::pair<int, int> WorldToCell(const Vec2& pos);
