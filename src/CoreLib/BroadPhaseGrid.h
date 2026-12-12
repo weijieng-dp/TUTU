@@ -19,11 +19,25 @@ All rights reserved.
 #include <array>
 #include <unordered_map>
 
+// ---------------------------------------------------------------------------
+// TEMPORARY - before/after collision benchmark.
+// 0 = fixed broad phase (640 cells, dedupe, AABB reject, max 4 fixed steps/frame)
+// 1 = old broad phase (room-sized cells, no dedupe, up to 60 fixed steps/frame)
+// Delete this switch and the TUTU_LEGACY_COLLISION blocks once you're done comparing.
+#ifndef TUTU_LEGACY_COLLISION
+#define TUTU_LEGACY_COLLISION 0
+#endif
+// ---------------------------------------------------------------------------
+
+#if TUTU_LEGACY_COLLISION
+constexpr int GRID_CELL_SIZE = 2080 + 320 + 160;
+#else
 // Cell size in world units. Keep it around 2x the size of a typical moving collider
 // (enemy / projectile / tile). It used to be 2080 + 320 + 160 (= one whole room), which put
 // every wall, enemy and projectile in a room into the same cell and made the broad phase
 // test almost every pair. Tune this if needed: smaller = fewer pairs, more cells.
 constexpr int GRID_CELL_SIZE = 640;
+#endif
 constexpr int MAX_ENTITIES = 2048;
 
 class BroadPhaseGrid {

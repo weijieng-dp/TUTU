@@ -38,6 +38,7 @@ Copyright (C) 2026 DigiPen Institute of Technology. All rights reserved.
 #include "SceneManager.h"
 #include "UpdateStackManager.h"
 #include <Application.h>
+#include "FrameBenchmark.h"
 
 /*                                                   type declarations
 ----------------------------------------------------------------------------- */
@@ -56,7 +57,7 @@ static const float fixedDeltaTime = 1.0f / 60.0f;
 // Most fixed steps to run in one frame. After a slow frame the game used to run up to 15
 // physics/collision steps to catch up, which made the next frame slow too (stutter that
 // feeds itself). Past this cap the game briefly runs in slow motion instead.
-static const int maxFixedStepsPerFrame = 4;
+static const int maxFixedStepsPerFrame = TUTU_LEGACY_COLLISION ? 60 : 4; // legacy value only for the benchmark
 static float accumulator = 0.0f;
 /*                                                   objects with file scope
 ----------------------------------------------------------------------------- */
@@ -117,6 +118,16 @@ int main() {
 	CEO::Get<UpdateStackManager>()->UpdateStorages();
 #endif
 	preloopmisc();
+	FrameBenchmark::Init(GLApp::title, TUTU_LEGACY_COLLISION ? "before" : "after",
+		"collision=" + std::string(TUTU_LEGACY_COLLISION ? "legacy" : "fixed") +
+		" grid_cell=" + std::to_string(GRID_CELL_SIZE) +
+		" max_fixed_steps=" + std::to_string(maxFixedStepsPerFrame)
+#ifdef EditorFlag
+		+ " config=editor"
+#else
+		+ " config=package"
+#endif
+	);
 
 	
 	//try {
@@ -136,6 +147,7 @@ int main() {
 		// process events if any associated with input devices
 		glfwPollEvents(); // Note: because of how poll works, our game basically freezes when the window is moved.
 		Input::Update();
+		FrameBenchmark::Tick(GLApp::ptr_window, frameTime * 1000.0);	// F9 = start/stop benchmark recording
 
 		InputAction::Action(); // When you want something to happen when you make an input, put it in here if possible
 #ifdef EditorFlag
@@ -178,6 +190,7 @@ int main() {
 		Loop(frameTime);
 		PROFILE_FUNCTION__("ENDFRAME")
 	}
+	FrameBenchmark::Shutdown(GLApp::ptr_window);
 	postloopmisc();
 	free();
 

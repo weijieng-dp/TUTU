@@ -38,10 +38,15 @@ std::pair<int, int> BroadPhaseGrid::WorldToCell(const Vec2& pos){
 
     // bottom-left of the grid tile starts from 0, 0
     // the offset helps shift the center of 0, 0 grid to 0, 0
+#if TUTU_LEGACY_COLLISION
+    int col = static_cast<int>((pos.x - GRID_CELL_SIZE / 2) / GRID_CELL_SIZE);
+    int row = static_cast<int>((pos.y - GRID_CELL_SIZE / 2) / GRID_CELL_SIZE);
+#else
     // floor, not a plain int cast: the cast rounds toward zero, so -0.9 and +0.9 both became
     // cell 0 and the cell around the origin was twice as wide/tall as the others.
     int col = static_cast<int>(std::floor((pos.x - GRID_CELL_SIZE / 2) / GRID_CELL_SIZE));
     int row = static_cast<int>(std::floor((pos.y - GRID_CELL_SIZE / 2) / GRID_CELL_SIZE));
+#endif
 
 
     //int col = static_cast<int>((pos.x + (GRID_COLS / 2) * GRID_CELL_SIZE) / GRID_CELL_SIZE);
@@ -87,12 +92,19 @@ void BroadPhaseGrid::UpdateEntity(Registry& registry, int e){
         it->second = { minRow, maxRow, minCol, maxCol };
     }
     else {
+#if TUTU_LEGACY_COLLISION
+        rowBits.insert({ e , std::bitset<MAX_ENTITIES>{} });
+        colBits.insert({ e , std::bitset<MAX_ENTITIES>{} });
+        
+        entityBounds.insert({ e , { minRow, maxRow, minCol, maxCol } });
+#else
         // Note: rowBits/colBits are keyed by row/column index and are created on demand by
         // rowBits[y] / colBits[x] below. This used to insert an entry keyed by the ENTITY id,
         // which added an empty row and column per collider ever seen and made
         // GetCandidatePairs (rows x cols) slower the longer a scene ran.
         entityBounds.insert({ e , { minRow, maxRow, minCol, maxCol } });
         gridEntities.push_back(e);
+#endif
     }
 
     // Set new bits
@@ -123,9 +135,14 @@ void BroadPhaseGrid::RemoveEntity(int e){
 // Broad-phase candidate pair generation
 void BroadPhaseGrid::GetCandidatePairs(std::vector<std::pair<EntityRegistry::Entity, EntityRegistry::Entity>>& outPairs){
     auto const & physStorage = CEO::Get<Registry>()->GetStorage<PhysicsComponent>();
+#if TUTU_LEGACY_COLLISION
+    auto const& hierStorage = CEO::Get<Registry>()->GetStorage<HierarchyComponnent>();
+    outPairs.clear();
+#else
     auto const& hierStorage = CEO::Get<Registry>()->GetStorage<HierarchyComponnent>();
     auto const& collStorage = CEO::Get<Registry>()->GetStorage<CollisionComponent>();
     outPairs.clear();
+#endif
     //std::unordered_set<std::pair<int, int>, PairHash> uniquePairs;
 
     auto findPhysicsComp = [&](EntityRegistry::Entity ent)->bool {
@@ -137,6 +154,39 @@ void BroadPhaseGrid::GetCandidatePairs(std::vector<std::pair<EntityRegistry::Ent
         return false;
         };
 
+#if TUTU_LEGACY_COLLISION
+    for (auto& row: rowBits) {
+
+        if (!row.second.any()) continue; // skip empty rows
+
+        for (auto& col: colBits) {
+
+            if (!col.second.any()) continue; // skip empty columns
+
+            std::bitset<MAX_ENTITIES> intersection = row.second & col.second;
+            if (!intersection.any()) continue; // skip empty intersections
+
+            // Collect entities in this intersection
+            std::vector<int> entities;
+            entities.reserve(16);
+            for (int i = 0; i < MAX_ENTITIES; ++i){
+                if (intersection.test(i)){
+                    entities.push_back(i);
+                }
+            }
+
+            // Add unique candidate pairs
+            for (size_t i = 0; i < entities.size(); ++i){
+                for (size_t j = i + 1; j < entities.size(); ++j){
+                    int a = entities[i], b = entities[j];
+                    if (a > b) std::swap(a, b);
+                    if (findPhysicsComp(a) || findPhysicsComp(b))
+                        outPairs.emplace_back(a, b);
+                }
+            }
+        }
+    }
+#else
     // Cheap AABB reject using the bounds CollisionSystem::Update computed this step, done
     // before the hierarchy walk in findPhysicsComp. A little slack covers objects that get
     // pushed by resolution later in the same step. Touching counts as overlapping.
@@ -185,6 +235,7 @@ void BroadPhaseGrid::GetCandidatePairs(std::vector<std::pair<EntityRegistry::Ent
     // OnTriggerEnter fire more than once (e.g. double hits).
     std::sort(outPairs.begin(), outPairs.end());
     outPairs.erase(std::unique(outPairs.begin(), outPairs.end()), outPairs.end());
+#endif
 
     // Copy unique pairs to output
     //outPairs.reserve(uniquePairs.size());

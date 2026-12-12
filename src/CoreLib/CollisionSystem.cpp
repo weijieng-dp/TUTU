@@ -1060,6 +1060,8 @@ void CollisionSystem::Update(Registry& registry) {
     size_t totalEntities = entities.size();
     size_t totalBroadPairs = candidates.size();
     size_t confirmedPairs = 0;
+    benchCandidatePairs += candidates.size();
+    benchColliders = entities.size();
     // --- DEBUG VISUALIZER END ---
 
     //////////////////////////////////////////////////////////////////////////

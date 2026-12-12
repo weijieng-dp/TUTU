@@ -282,6 +282,12 @@ public:
     */
     inline bool IsBroadPhaseDebugPrintEnabled() const { return debugPrintEnabled; }
 
+    // Benchmark counters, read and reset once per frame by FrameBenchmark (F9 in game).
+    double benchUpdateMs = 0.0;       // time spent in Update() since last reset
+    int    benchSteps = 0;            // Update() calls since last reset
+    size_t benchCandidatePairs = 0;   // broad-phase pairs since last reset
+    size_t benchColliders = 0;        // colliders seen by the last Update()
+
     /*!
     * \brief
     *    Automatically fits an entity's collider to the opaque (non-transparent)

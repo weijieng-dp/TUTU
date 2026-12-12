@@ -20,6 +20,7 @@ Copyright (C) 2026 DigiPen Institute of Technology. All rights reserved.
 /*                                                                   includes
 ----------------------------------------------------------------------------- */
 #include "Platform.h"
+#include <chrono>
 #include "glapp.h"
 #include <glm/glm.hpp>
 #include <iostream>
@@ -508,7 +509,10 @@ void GLApp::EditorUpdate(Registry& registry)
 void GLApp::FixedUpdate(Registry& registry, float fixedDt)
 {
 	(void)fixedDt;
+	const auto benchStart = std::chrono::steady_clock::now();
 	CollisionSystem::Instance().Update(registry);   // update the collision system
+	CollisionSystem::Instance().benchUpdateMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - benchStart).count();
+	++CollisionSystem::Instance().benchSteps;
 }
 
 #define UNUSED_PARAM(P) (void)P
