@@ -24,6 +24,26 @@ private:
     Color poisonColor = Color{ 0.f, 1.f, 0.f, 1.f };
     Color slowColor = Color{ 0.5f, 0.5f, 0.5f, 1.f };
     Color freezeColor = Color{ 0.5f, 0.8f, 1.f, 1.f };
+
+    // Status currently shown by the flash, highest priority wins
+    enum class ShownStatus { None, Slow, Poison, Freeze };
+    ShownStatus shownStatus{ ShownStatus::None };
+
+    /*!
+     * \brief
+     *   Creates a looping status emitter, parents it to this enemy, sizes it
+     *   to the enemy and tints it with the status color.
+     */
+    GameObject SpawnStatusEmitter(Registry& registry, GameObject prefab, Color const& color);
+
+    /*!
+     * \brief
+     *   Drives the flash color and the per-status emitters from the active
+     *   status effects. Freeze outranks poison, which outranks slow.
+     */
+    void UpdateStatusVisuals(bool poisonApplied, bool slowApplied, bool freezeApplied);
+
+    static void SetEmitterEnabled(GameObject& emitter, bool enabled);
 public:
     void BindFrom() {
         GetComponent<EnemyStatusEffectScript>(*CEO::Get<Registry>())->entity = entity;
@@ -41,11 +61,15 @@ public:
 
     GameObject freezeParticle{"FreezeParticle1"};
     GameObject poisonParticle{"PoisonParticle"};
+    GameObject slowParticle{"SlowParticle"};
+    GameObject freezeAuraParticle{"FreezeAuraParticle"};
 
     REFLECTABLE_PROPERTIES;
 };
 REFL_AUTO(
     type(EnemyStatusEffectScript),
     field(freezeParticle),
-    field(poisonParticle)
+    field(poisonParticle),
+    field(slowParticle),
+    field(freezeAuraParticle)
 )

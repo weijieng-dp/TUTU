@@ -19,26 +19,42 @@ Copyright (C) 2026 DigiPen Institute of Technology. All rights reserved.
 
 void FlashingVFX::OnStart(Registry& r)
 {
-	SpriteRendererComponent* sprite = nullptr;
-	// Cache SpriteRendererComponent from target entity if it exists
-	sprite = target.GetEntityID()
-		? r.GetComponent<SpriteRendererComponent>(target.GetEntityID())
-		: r.GetComponent<SpriteRendererComponent>(entity);
-	if (sprite)
-		sprites.push_back(sprite);
-
-	if (additionalTarget.GetEntityID())
-	{
-		sprite = r.GetComponent<SpriteRendererComponent>(additionalTarget.GetEntityID());
-		if(sprite)
-			sprites.push_back(sprite);
-	}
-
-	// Log error if sprite component is missing
-	if (!sprites.empty()) {
-		LOGE("No game object specified or game object does not have a SpriteRendererComponent");
+	CollectSprites(r);
+	if (sprites.empty()) {
+		LOGE("FlashingVFX found no SpriteRendererComponent to flash");
 	}
 };
+
+void FlashingVFX::CollectSprites(Registry& r)
+{
+	sprites.clear();
+	auto addSprite = [&](EntityRegistry::Entity e) {
+		SpriteRendererComponent* sprite = r.GetComponent<SpriteRendererComponent>(e);
+		if (!sprite)
+			return;
+		for (FlashSprite const& fs : sprites)
+			if (fs.sprite == sprite)
+				return;
+		sprites.push_back(FlashSprite{ sprite, sprite->color });
+	};
+
+	if (target.GetEntityID())
+		addSprite(target.GetEntityID());
+	if (additionalTarget.GetEntityID())
+		addSprite(additionalTarget.GetEntityID());
+
+	if (autoCollectAnimated) {
+		if (r.GetComponent<AnimatorComponent>(entity))
+			addSprite(entity);
+		GameObject self{ entity };
+		for (GameObject& child : self.GetChildrenWithComponent<AnimatorComponent>())
+			addSprite(child.GetEntityID());
+	}
+
+	// Fall back to this entity's own sprite when nothing else was found
+	if (sprites.empty())
+		addSprite(entity);
+}
 
 void FlashingVFX::OnUpdate(Registry&, float, bool)
 {
@@ -72,24 +88,14 @@ void FlashingVFX::OnFixedUpdate(Registry&, float dt, bool)
 					(blinkPeak - (blinkDt - blinkInterval / 2)) / blinkPeak;
 			}
 			
-			for (SpriteRendererComponent* sprite : sprites)
+			for (FlashSprite& fs : sprites)
 			{
+				Color const& from = fs.originalColor;
 				// Lerp each color channel independently
-				sprite->color.r =
-					originalColor.r +
-					(colorToBlink.r - originalColor.r) * lerpValue;
-
-				sprite->color.g =
-					originalColor.g +
-					(colorToBlink.g - originalColor.g) * lerpValue;
-
-				sprite->color.b =
-					originalColor.b +
-					(colorToBlink.b - originalColor.b) * lerpValue;
-
-				sprite->color.a =
-					originalColor.a +
-					(colorToBlink.a - originalColor.a) * lerpValue;
+				fs.sprite->color.r = from.r + (colorToBlink.r - from.r) * lerpValue;
+				fs.sprite->color.g = from.g + (colorToBlink.g - from.g) * lerpValue;
+				fs.sprite->color.b = from.b + (colorToBlink.b - from.b) * lerpValue;
+				fs.sprite->color.a = from.a + (colorToBlink.a - from.a) * lerpValue;
 			}
 
 
@@ -99,8 +105,8 @@ void FlashingVFX::OnFixedUpdate(Registry&, float dt, bool)
 		}
 		// Reset color once blinking finishes
 		else if (blinkTimeLeft <= 0.f && triggered) {
-			for (SpriteRendererComponent* sprite : sprites)
-				sprite->color = originalColor;
+			for (FlashSprite& fs : sprites)
+				fs.sprite->color = fs.originalColor;
 			triggered = false;
 		}
 	}
@@ -108,16 +114,18 @@ void FlashingVFX::OnFixedUpdate(Registry&, float dt, bool)
 
 void FlashingVFX::StartFlashing()
 {
+	// Children may be created after OnStart, so try again if nothing was found
+	if (sprites.empty())
+		CollectSprites(*CEO::Get<Registry>());
+
 	if (!sprites.empty()) {
-		// Store original color if starting fresh
-		if (blinkTimeLeft <= 0) {
-			for (SpriteRendererComponent* sprite : sprites)
-				originalColor = sprite->color;
-		}
-		// Restore original color if retriggered mid-flash
-		else {
-			for (SpriteRendererComponent* sprite : sprites)
-				sprite->color = originalColor;
+		for (FlashSprite& fs : sprites) {
+			// Store original color if starting fresh
+			if (blinkTimeLeft <= 0)
+				fs.originalColor = fs.sprite->color;
+			// Restore original color if retriggered mid-flash
+			else
+				fs.sprite->color = fs.originalColor;
 		}
 
 		// Reset blink timers
@@ -136,6 +144,6 @@ void FlashingVFX::StartFlashing()
 	}
 	else {
 		// Safety log if sprite component is missing
-		LOGE("No game object specified or game object does not have a SpriteRendererComponent");
+		LOGE("FlashingVFX found no SpriteRendererComponent to flash");
 	}
 }
