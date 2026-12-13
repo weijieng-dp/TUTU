@@ -14,6 +14,7 @@ Copyright (C) 2026 DigiPen Institute of Technology. All rights reserved.
 #include "MathLib.h"
 #include <unordered_map>
 #include <random>
+#include <limits>
 #include "GameObjects.h"
 #include "AchievementManager.h"
 
@@ -365,6 +366,11 @@ public:
 	*	Handles enemy spawning as well.
 	*/
 	void SpawnMapTiles();
+	// Keeps only the placed rooms around playerPos active: the room the player is in and every room
+	// touching it, diagonals included. Rooms further away are switched off (isActiveSelf), so they
+	// aren't drawn, updated or collided every frame. keepAll switches every room back on (used while
+	// the minimap redraws). Call once per frame while the map's rooms are spawned (MapSpawner).
+	void UpdateActiveTiles(const Vec2& playerPos, bool keepAll = false);
 
 	/*!
 	* \brief Get the tile world scale multiplier.
@@ -545,5 +551,7 @@ private:
 	std::string waveDataFilePath{};
 	const int mapGridWidth{ 7 };					// width of the map grid (number of cells)
 	const int mapGridHeight{ 7 };					// height of the map grid (number of cells)
+	GridPos activeTilesCell{ std::numeric_limits<int>::min(), std::numeric_limits<int>::min() };	// grid cell UpdateActiveTiles last culled around
+	bool activeTilesAll{ true };					// whether every room is currently switched on
 	bool initialized{ false };						// whether the map manager has already been initialized
 };

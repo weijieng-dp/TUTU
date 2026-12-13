@@ -10,6 +10,7 @@ Copyright (C) 2026 DigiPen Institute of Technology. All rights reserved.
 #include "MapSpawner.h"
 #include "../CoreLib/MapManager.h"
 #include "../CoreLib/HierarchyManager.h"
+#include "../CoreLib/Pathfind.h"
 
 void MapSpawner::OnStart(Registry & )
 {
@@ -20,6 +21,9 @@ void MapSpawner::OnStart(Registry & )
 
 void MapSpawner::OnUpdate(Registry & , float , bool )
 {
+	// Only the rooms around the player stay active, so a fuller map doesn't cost more per frame.
+	// The minimap only frames the player's room, which is always one of the active rooms.
+	CEO::Get<MapManager>()->UpdateActiveTiles(CEO::Get<Pathfind>()->GetPlayerPos());
 };
 
 void MapSpawner::OnFixedUpdate(Registry&, float, bool)

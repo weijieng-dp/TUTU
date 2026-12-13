@@ -574,7 +574,8 @@ void GraphicsSystem::UpdateMinimap(Registry& registry) {
         auto& minimapCam{ *registry.GetComponent<CameraComponent>(*minimapCamEnt) };    // get the camera component of minimap camera
         const auto& minimapCamTransformComp{ *registry.GetComponent<TransformComponent>(*minimapCamEnt) };
 
-        const Vec2 camHalfExtent{ minimapCam.viewportSize * 0.75f };                    // get camera's viewport halfextent for view culling
+        const Vec2 camHalfExtent{ minimapCam.viewportSize * 0.75f };                    // used to size the player/enemy dots
+        const Vec2 cullHalfExtent{ minimapCam.viewportSize * 0.5f };                    // exactly what the minimap camera shows (proj = 2 / viewportSize); anything outside is never seen
         shader.Use();
         if (isMinimapCamDirty && *isMinimapCamDirty) {          // update minimap environment/background if dirty flag is set 
             const float halfChunkSize{ TilemapComponent::CHUNK_SIZE * 0.5f };
@@ -597,7 +598,7 @@ void GraphicsSystem::UpdateMinimap(Registry& registry) {
                     if (!sprite.visible) continue;      // skip if entity is not visible
                     // check and skip if environment entity is not within camera's view
                     auto& transformComp{ *registry.GetComponent<TransformComponent>(ent) };
-                    if (!IsInView(transformComp.transform, minimapCamTransformComp.translate, camHalfExtent)) continue;
+                    if (!IsInView(transformComp.transform, minimapCamTransformComp.translate, cullHalfExtent)) continue;
 
                     float normalisedDepth{ registry.GetComponent<LayerComponent>(ent)->renderPriority * normalisedDepthDivisor };
                     Mat3 xform{ minimapCam.vp * transformComp.transform };          // extract the entity transform
@@ -642,7 +643,7 @@ void GraphicsSystem::UpdateMinimap(Registry& registry) {
                         tilemapPos.y + chunk.first.chunkY * TilemapComponent::CHUNK_SIZE + halfChunkSize
                     };
                     // skip if tilemap is not within camera's view
-                    if (!IsInView(chunkPos, chunkSize, minimapCamTransformComp.translate, camHalfExtent)) continue;
+                    if (!IsInView(chunkPos, chunkSize, minimapCamTransformComp.translate, cullHalfExtent)) continue;
 
                     for (int row{}; row < TilemapComponent::CHUNK_SIZE; ++row) {
                         for (int col{}; col < TilemapComponent::CHUNK_SIZE; ++col) {
@@ -691,7 +692,7 @@ void GraphicsSystem::UpdateMinimap(Registry& registry) {
                     if (!sprite.visible) continue;      // skip if entity is not visible
                     // skip if entity is not within camera's view
                     auto& transformComp{ *registry.GetComponent<TransformComponent>(ent) };
-                    if (!IsInView(transformComp.transform, minimapCamTransformComp.translate, camHalfExtent)) continue;
+                    if (!IsInView(transformComp.transform, minimapCamTransformComp.translate, cullHalfExtent)) continue;
 
                     float normalisedDepth{ registry.GetComponent<LayerComponent>(ent)->renderPriority * normalisedDepthDivisor };
                     Mat3 xform{ minimapCam.vp * transformComp.transform };  // extract the entity transform

@@ -651,6 +651,52 @@ void MapManager::SpawnMapTiles() {
 
 		registry.GetComponent<TransformComponent>(tileInstances[i].tileId)->translate = pos;			// set the tile prefab's position
 	}
+
+	// Freshly spawned rooms are all active; UpdateActiveTiles culls them from the next frame on
+	activeTilesCell = { std::numeric_limits<int>::min(), std::numeric_limits<int>::min() };
+	activeTilesAll = true;
+}
+
+void MapManager::UpdateActiveTiles(const Vec2& playerPos, bool keepAll) {
+	if (tileInstances.empty()) return;
+	Registry& registry{ *CEO::Get<Registry>() };
+	auto setActive = [&](size_t i, bool on) {
+		const Registry::Entity ent{ tileInstances[i].tileId };
+		if (!ent) return;	// the starting room is part of Game.scene and has no tileId, so it always stays on
+		if (auto* active{ registry.GetComponent<ActiveComponent>(ent) }) active->isActiveSelf = on;
+	};
+
+	if (keepAll) {
+		if (!activeTilesAll) {
+			for (size_t i{}; i < tileInstances.size(); ++i) setActive(i, true);
+			activeTilesAll = true;
+			activeTilesCell = { std::numeric_limits<int>::min(), std::numeric_limits<int>::min() };	// cull again once keepAll ends
+		}
+		return;
+	}
+
+	// Grid cell the player stands in. World positions are cell centres (see IsPlayerInsideTile), hence the +0.5
+	const auto origin{ (startTile != -1) ? CalculateGridPos(*GetTileInstance(startTile)).front() : GridPos(0, 0) };
+	const GridPos cell{
+		static_cast<int>(std::floor(playerPos.x / tileMultiplier.x + 0.5f)) + origin.first,
+		static_cast<int>(std::floor(playerPos.y / tileMultiplier.y + 0.5f)) + origin.second };
+	if (cell == activeTilesCell) return;										// same cell as last time: nothing to change
+	if (!InMapBounds(cell) || tileGrid[cell.second][cell.first] == -1) return;	// not on a placed tile: leave rooms as they are
+
+	activeTilesCell = cell;
+	activeTilesAll = false;
+	const int current{ tileGrid[cell.second][cell.first] };
+	std::vector<char> keep(tileInstances.size(), 0);
+	keep[current] = 1;
+	for (const GridPos& p : CalculateGridPos(tileInstances[current])) {	// every cell of the player's room...
+		for (int dy{ -1 }; dy <= 1; ++dy) {
+			for (int dx{ -1 }; dx <= 1; ++dx) {								// ...and the 8 cells around it
+				const int x{ p.first + dx }, y{ p.second + dy };
+				if (InMapBounds(x, y) && tileGrid[y][x] != -1) keep[tileGrid[y][x]] = 1;
+			}
+		}
+	}
+	for (size_t i{}; i < tileInstances.size(); ++i) setActive(i, keep[i] != 0);
 }
 
 void MapManager::SetEnemiesKilled(int count) {

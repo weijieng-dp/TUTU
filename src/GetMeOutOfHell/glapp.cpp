@@ -319,7 +319,7 @@ bool GLApp::init(Registry& registry, ComponentRegistry& compRegistry) {
 			return false;
 		}
 	}
-	glfwSwapInterval(1);
+	glfwSwapInterval(1);	// 0 = vsync off (uncapped FPS), 1 = vsync on (capped to the monitor's refresh rate)
 
 	glm::ivec2 vp_width_height(0, 0);
 	glfwGetFramebufferSize(ptr_window, &vp_width_height.x, &vp_width_height.y);

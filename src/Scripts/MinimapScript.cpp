@@ -39,6 +39,16 @@ void MinimapScript::OnStart(Registry& registry) {
 		}
 	}
 
+	// Start framed on the room the player is in (the minimap no longer zooms out, and rooms far from
+	// the player are switched off, so a zoomed-out first view would show only the nearby rooms).
+	{
+		auto& mapManager{ *CEO::Get<MapManager>() };
+		const Vec2* lastPos{ CEO::Get<PersistentDataManager>()->Get<Vec2>("PlayerPosition") };
+		const Vec2 playerPos{ lastPos ? *lastPos : Vec2{} };	// first visit: the player starts in the starting room at the origin
+		for (int i{}; i < static_cast<int>(mapManager.GetTileInstanceSize()); ++i) {
+			if (mapManager.IsPlayerInsideTile(i, playerPos)) { UpdateMinimapCam(i); break; }
+		}
+	}
 	CEO::Get<PersistentDataManager>()->Set("InCombat", false);						// reset in combat flag to false
 #ifdef PLATFORM_WINDOWS
 	CEO::Get<PersistentDataManager>()->Set("ToggleMinimapOffDuringCombat", toggleMinimapOffDuringCombat);	// update minimapofftoggle flag tracker
@@ -52,12 +62,6 @@ void MinimapScript::OnStart(Registry& registry) {
 
 
 void MinimapScript::OnUpdate(Registry & registry, float dt, bool) {
-	auto cleared{ CEO::Get<PersistentDataManager>()->Get<bool>("RoomCleared") };	// get room cleared tracker
-	if (cleared && *cleared) {	// if room is cleared
-		auto vpSize{ CEO::Get<PersistentDataManager>()->Get<Vec2>("InitVPSize") };
-		UpdateMinimapCam(targetPos, vpSize ? *vpSize : Vec2(10240.f, 10240.f));		// update minimap camera to zoom out
-	}
-
 	if (isMinimapCamLerping) {
 		auto minimapCamera{ CEO::Get<PersistentDataManager>()->Get<EntityRegistry::Entity>("MinimapCamEnt") };	// get thhe minimap camera entity id
 		if (!minimapCamera || !*minimapCamera) {	// check if minimap camera has been set, else end lerp early
@@ -115,22 +119,14 @@ void MinimapScript::UpdateMinimapCam(int tileIndex) {
 
 	auto worldPos{ mapManager.ConvertGridToWorld(center) };		// convert center into world position
 #ifdef PLATFORM_WINDOWS
-	// Change viewport size based on whether player is in combat or not
-	Vec2 viewportSize{};
+	// Always frame just this tile, in or out of combat. The minimap no longer zooms out to the
+	// initial viewport size: a zoomed-out minimap has to redraw many rooms' tiles while it moves.
 	auto tileMultiplier{ mapManager.GetTileMultiplier() };
-	auto isCombat{ CEO::Get<PersistentDataManager>()->Get<bool>("InCombat") };
-	if (isCombat && *isCombat) {
-		if (minX != maxX) worldPos.x += tileMultiplier.x * 0.5f;
-		if (minY != maxY) worldPos.y += tileMultiplier.y * 0.5f;
+	if (minX != maxX) worldPos.x += tileMultiplier.x * 0.5f;
+	if (minY != maxY) worldPos.y += tileMultiplier.y * 0.5f;
 
-		float maxExtent{ std::max((maxX - minX + 1) * tileMultiplier.x, (maxY - minY + 1) * tileMultiplier.y) };
-		viewportSize = { maxExtent, maxExtent };
-	}
-	else {
-		auto initViewportSize{ CEO::Get<PersistentDataManager>()->Get<Vec2>("InitVPSize") };
-		if (initViewportSize) viewportSize = *initViewportSize;
-	}
-	UpdateMinimapCam(worldPos, viewportSize);
+	float maxExtent{ std::max((maxX - minX + 1) * tileMultiplier.x, (maxY - minY + 1) * tileMultiplier.y) };
+	UpdateMinimapCam(worldPos, Vec2{ maxExtent, maxExtent });
 #else
 	auto viewportSize{ CEO::Get<PersistentDataManager>()->Get<Vec2>("InitVPSize") };
 	UpdateMinimapCam(worldPos, viewportSize ? *viewportSize : Vec2(10240.f, 10240.f));

@@ -27,9 +27,9 @@ public:
 
     /*!
     * \brief
-    *	Update minimap camera to snap center of the specified tile. If 
-    *   IsCombat flag is set, zooms in the viewport of the camera to fit
-    *   only the the tile, else sets target viewport size to the initial size.
+    *	Update minimap camera to snap center of the specified tile and zoom
+    *   the viewport to fit only that tile (on Windows the minimap never zooms
+    *   back out to the initial size).
     * 
     * \param[in] tileIndex 
     *   - The tile instance index of the tile to snap minimap camera to.
