@@ -141,8 +141,7 @@ void GraphicsSystem::UpdateInstancedEntitiesTransform(Registry& registry) {
     auto& camManager{ *CEO::Get<CameraManager>() };
 
     Vec2 camPos{ camManager.GetPosition() }, vpSize{camManager.GetViewportSize() }; // get camera's (world) position (for view culling)
-    float vpScale{ std::max(vpSize.x, vpSize.y) };
-    Vec2 camHalfExtent{ vpSize * 0.5f }, camPaddedHalfExtent{vpScale, vpScale};     // get the cam's view port half extent
+    Vec2 camHalfExtent{ vpSize * 0.5f };     // get the cam's view port half extent
 
     uint64_t cameraMask{ camManager.GetMainCamMask()};
     LayerManager& layerManager{ *CEO::Get<LayerManager>() };
@@ -171,6 +170,12 @@ void GraphicsSystem::UpdateInstancedEntitiesTransform(Registry& registry) {
 
     if(instanceCount >= renderUtils.GetEntityInstanceLimit()) ResizeInstanceBuffer(instanceCount);  // if active entities exceed instance limit, increase instance buffer size
 
+    // The estimate above counts tilemap chunks, not tiles, so it can be exceeded.
+    // Grow before every write instead of trusting it (xforms.size() == instance limit).
+    auto ensureCapacity = [&](int n) {
+        if (static_cast<size_t>(n) >= xforms.size()) ResizeInstanceBuffer(static_cast<size_t>(n) + 1);
+    };
+
     int count{};                // count to track how many entities to draw per texture batch
     TextureObj* prev{ nullptr };
     TextureObj* nullTex{ &CEO::Get<ResourceManager>()->GetErrorTex()};
@@ -185,20 +190,27 @@ void GraphicsSystem::UpdateInstancedEntitiesTransform(Registry& registry) {
 
             auto& layerComp{ *registry.GetComponent<LayerComponent>(tilemapEnt) };
             TransformComponent& transform{ *registry.GetComponent<TransformComponent>(tilemapEnt) };    // get tilemap's transform
-            const Vec2 tilemapPos{ transform.transform.m[6], transform.transform.m[7] },
-                chunkSize{ transform.scale.x * TilemapComponent::CHUNK_SIZE, transform.scale.y * TilemapComponent::CHUNK_SIZE };
+            // World-space chunk bounds from the world matrix: works for nested tilemaps (local scale ~1 under scaled parents)
+            // and for flipped (negative-scale) ones.
+            const Mat3& world{ transform.transform };
+            const Vec2 chunkSize{
+                std::sqrt(world.m[0] * world.m[0] + world.m[1] * world.m[1]) * TilemapComponent::CHUNK_SIZE,
+                std::sqrt(world.m[3] * world.m[3] + world.m[4] * world.m[4]) * TilemapComponent::CHUNK_SIZE };
 
             if (tilemap.tileset->texture != prev) {     // check if current tilemap is the start of a new batch (has diff texture)
                 batchOffSets.emplace_back(tilemap.tileset->texture, nullTex, count); // add the current texture and count to get batch info
                 prev = tilemap.tileset->texture;        // update prev texture
             }
             for (auto& chunk : tilemap.chunks) {
-                Vec2 chunkPos{
-                    tilemapPos.x + chunk.first.chunkX * TilemapComponent::CHUNK_SIZE + halfChunkSize,
-                    tilemapPos.y + chunk.first.chunkY * TilemapComponent::CHUNK_SIZE + halfChunkSize
-                };
-               
-                if (!IsInView(chunkPos, chunkSize, camPos, camPaddedHalfExtent)) continue;  // skip if not within camera's view
+                // chunk centre in tilemap-local (tile) units, then into world space
+                const float lx{ chunk.first.chunkX * TilemapComponent::CHUNK_SIZE + halfChunkSize },
+                            ly{ chunk.first.chunkY * TilemapComponent::CHUNK_SIZE + halfChunkSize };
+                const Vec2 chunkPos{ world.m[0] * lx + world.m[3] * ly + world.m[6], world.m[1] * lx + world.m[4] * ly + world.m[7] };
+
+                if (!IsInView(chunkPos, chunkSize, camPos, camHalfExtent)) continue;  // skip if not within camera's view
+
+                // room for every tile this chunk can add, checked once per chunk instead of per tile
+                ensureCapacity(count + TilemapComponent::CHUNK_SIZE * TilemapComponent::CHUNK_SIZE - 1);
 
                 for (int row = 0; row < TilemapComponent::CHUNK_SIZE; ++row) {
                     for (int col = 0; col < TilemapComponent::CHUNK_SIZE; ++col) {
@@ -244,6 +256,7 @@ void GraphicsSystem::UpdateInstancedEntitiesTransform(Registry& registry) {
             }
 
             // fill xforms container with instance data
+            ensureCapacity(count);
             xforms[count].xform = transform.transform;
             xforms[count].xform.m[8] = layerComp.renderPriority * normalisedDepthDivisor;     // normalise depth value between [0.f, 1.f]
             xforms[count].sOrigin = renderer.start;
@@ -726,19 +739,18 @@ void GraphicsSystem::DrawMinimapScene(Registry& registry, GLSLShader& shader, ui
         // World-space tile size, taken from the world matrix: tilemaps nested under scaled parents
         // (e.g. door Top_tile under Doors x250 and a door x1.28) have a local scale of ~1 but tiles of ~320 units.
         const Mat3& world{ transform.transform };
-        const Vec2 tilemapPos{ world.m[6], world.m[7] },
-            tileScale{ std::sqrt(world.m[0] * world.m[0] + world.m[1] * world.m[1]),
-                       std::sqrt(world.m[3] * world.m[3] + world.m[4] * world.m[4]) },
-            chunkSize{ tileScale.x * TilemapComponent::CHUNK_SIZE, tileScale.y * TilemapComponent::CHUNK_SIZE };
+        const Vec2 chunkSize{
+            std::sqrt(world.m[0] * world.m[0] + world.m[1] * world.m[1]) * TilemapComponent::CHUNK_SIZE,
+            std::sqrt(world.m[3] * world.m[3] + world.m[4] * world.m[4]) * TilemapComponent::CHUNK_SIZE };
 
         tileMap.tileset->texture->BindTexture();
         shader.SetUniform("ndcDepth", layerComp.renderPriority * normalisedDepthDivisor);
         for (auto& chunk : tileMap.chunks) {
-            // chunk centre in world space (chunk offsets are in tiles, so scale them like the tiles are)
-            Vec2 chunkPos{
-                tilemapPos.x + (chunk.first.chunkX * TilemapComponent::CHUNK_SIZE + halfChunkSize) * tileScale.x,
-                tilemapPos.y + (chunk.first.chunkY * TilemapComponent::CHUNK_SIZE + halfChunkSize) * tileScale.y
-            };
+            // chunk centre in tilemap-local (tile) units, then into world space (handles flipped tilemaps too)
+            const float lx{ chunk.first.chunkX * TilemapComponent::CHUNK_SIZE + halfChunkSize },
+                        ly{ chunk.first.chunkY * TilemapComponent::CHUNK_SIZE + halfChunkSize };
+            const Vec2 chunkPos{ world.m[0] * lx + world.m[3] * ly + world.m[6],
+                                 world.m[1] * lx + world.m[4] * ly + world.m[7] };
             // skip if chunk is not within the view
             if (!IsInView(chunkPos, chunkSize, viewCenter, viewHalfExtent)) continue;
 
