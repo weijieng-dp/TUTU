@@ -28,6 +28,16 @@ GLint GLSLShader::GetUniformLocation(GLchar const* name, bool exit_on_error) {
     return location;
 }
 
+GLint GLSLShader::CachedLocation(GLchar const* name) {
+    auto it{ uniformLocations.find(name) };
+    if (it != uniformLocations.end()) return it->second;
+
+    GLint loc{ glGetUniformLocation(pgm_handle, name) };
+    if (loc < 0) std::cout << "Uniform variable " << name << " doesn't exist" << std::endl;  // logged once per name
+    uniformLocations.emplace(name, loc);    // cache misses too, so missing names don't hit the driver every call
+    return loc;
+}
+
 GLboolean GLSLShader::FileExists(std::string const& file_name) {
   std::ifstream infile(file_name); return infile.good();
 }
@@ -42,6 +52,7 @@ void GLSLShader::DeleteShaderProgram() {
         glDeleteProgram(pgm_handle);
         pgm_handle = 0;
         is_linked = GL_FALSE;
+        uniformLocations.clear();   // locations belonged to the deleted program
     }
 }
 
@@ -179,6 +190,7 @@ GLboolean GLSLShader::Link() {
 
     return GL_FALSE;
   }
+  uniformLocations.clear();     // new program: any cached locations are stale
   return is_linked = GL_TRUE;
 }
 
@@ -234,140 +246,108 @@ void GLSLShader::BindAttribLocation(GLuint index, GLchar const* name) {
 }
 
 void GLSLShader::SetUniform(GLchar const* name, GLboolean val) {
-  GLint loc = glGetUniformLocation(pgm_handle, name);
+  GLint loc = CachedLocation(name);
   if (loc >= 0) {
     glUniform1i(loc, val);
-  } else {
-    std::cout << "Uniform variable " << name << " doesn't exist" << std::endl;
   }
 }
 
 void GLSLShader::SetUniform(GLchar const* name, GLint val) {
-  GLint loc = glGetUniformLocation(pgm_handle, name);
+  GLint loc = CachedLocation(name);
   if (loc >= 0) {
     glUniform1i(loc, val);
-  } else {
-    std::cout << "Uniform variable " << name << " doesn't exist" << std::endl;
   }
 }
 
 void GLSLShader::SetUniform(GLchar const* name, GLuint val)
 {
-    GLint loc = glGetUniformLocation(pgm_handle, name);
+    GLint loc = CachedLocation(name);
     if (loc >= 0) {
         glUniform1ui(loc, val);
-    }
-    else {
-        std::cout << "Uniform variable " << name << " doesn't exist" << std::endl;
     }
 }
 
 void GLSLShader::SetUniform(GLchar const* name, GLfloat val) {
-  GLint loc = glGetUniformLocation(pgm_handle, name);
+  GLint loc = CachedLocation(name);
   if (loc >= 0) {
     glUniform1f(loc, val);
-  } else {
-    std::cout << "Uniform variable " << name << " doesn't exist" << std::endl;
   }
 }
 
 void GLSLShader::SetUniform(GLchar const* name, GLfloat x, GLfloat y) {
-  GLint loc = glGetUniformLocation(pgm_handle, name);
+  GLint loc = CachedLocation(name);
   if (loc >= 0) {
     glUniform2f(loc, x, y);
-  } else {
-    std::cout << "Uniform variable " << name << " doesn't exist" << std::endl;
   }
 }
 
 void GLSLShader::SetUniform(GLchar const* name, GLfloat x, GLfloat y, GLfloat z) {
-  GLint loc = glGetUniformLocation(pgm_handle, name);
+  GLint loc = CachedLocation(name);
   if (loc >= 0) {
     glUniform3f(loc, x, y, z);
-  } else {
-    std::cout << "Uniform variable " << name << " doesn't exist" << std::endl;
   }
 }
 
 void GLSLShader::SetUniform(GLchar const* name, GLfloat x, GLfloat y, GLfloat z, GLfloat w) {
-  GLint loc = glGetUniformLocation(pgm_handle, name);
+  GLint loc = CachedLocation(name);
   if (loc >= 0) {
     glUniform4f(loc, x, y, z, w);
-  } else {
-    std::cout << "Uniform variable " << name << " doesn't exist" << std::endl;
   }
 }
 
 void GLSLShader::SetUniform(GLchar const* name, Color const& color) {
-    GLint loc = glGetUniformLocation(pgm_handle, name);
+    GLint loc = CachedLocation(name);
     if (loc >= 0) {
         glUniform4f(loc, color.r, color.g, color.b, color.a);
-    }
-    else {
-        std::cout << "Uniform variable " << name << " doesn't exist" << std::endl;
     }
 }
 
 void GLSLShader::SetUniform(GLchar const* name, glm::vec2 const& val) {
-  GLint loc = glGetUniformLocation(pgm_handle, name);
+  GLint loc = CachedLocation(name);
   if (loc >= 0) {
     glUniform2f(loc, val.x, val.y);
-  } else {
-    std::cout << "Uniform variable " << name << " doesn't exist" << std::endl;
   }
 }
 
 void GLSLShader::SetUniform(GLchar const* name, glm::vec3 const& val) {
-  GLint loc = glGetUniformLocation(pgm_handle, name);
+  GLint loc = CachedLocation(name);
   if (loc >= 0) {
     glUniform3f(loc, val.x, val.y, val.z);
-  } else {
-    std::cout << "Uniform variable " << name << " doesn't exist" << std::endl;
   }
 }
 
 void GLSLShader::SetUniform(GLchar const* name, glm::vec4 const& val) {
-  GLint loc = glGetUniformLocation(pgm_handle, name);
+  GLint loc = CachedLocation(name);
   if (loc >= 0) {
     glUniform4f(loc, val.x, val.y, val.z, val.w);
-  } else {
-    std::cout << "Uniform variable " << name << " doesn't exist" << std::endl;
   }
 }
 
 void GLSLShader::SetUniform(GLchar const* name, glm::mat3 const& val) {
-  GLint loc = glGetUniformLocation(pgm_handle, name);
+  GLint loc = CachedLocation(name);
   if (loc >= 0) {
     glUniformMatrix3fv(loc, 1, GL_FALSE, &val[0][0]);
-  } else {
-    std::cout << "Uniform variable " << name << " doesn't exist" << std::endl;
   }
 }
 
 void GLSLShader::SetUniform(GLchar const* name, glm::mat4 const& val) {
-  GLint loc = glGetUniformLocation(pgm_handle, name);
+  GLint loc = CachedLocation(name);
   if (loc >= 0) {
     glUniformMatrix4fv(loc, 1, GL_FALSE, &val[0][0]);
-  } else {
-    std::cout << "Uniform variable " << name << " doesn't exist" << std::endl;
   }
 }
 
 void GLSLShader::SetUniform(const GLchar* name, const Vec2& val) {
-    GLint loc = glGetUniformLocation(pgm_handle, name);
+    GLint loc = CachedLocation(name);
     if (loc >= 0) {
         glUniform2f(loc, val.x, val.y);
-    } else {
-        std::cout << "Uniform variable " << name << " doesn't exist" << std::endl;
     }
  }
 
 void GLSLShader::SetUniform(const GLchar* name, const Mat3& val) {
-    GLint loc = glGetUniformLocation(pgm_handle, name);
+    GLint loc = CachedLocation(name);
     if (loc >= 0) {
         glUniformMatrix3fv(loc, 1, GL_FALSE, &val.m[0]);
-    } else {
-        std::cout << "Uniform variable " << name << " doesn't exist" << std::endl;
     }
 }
 

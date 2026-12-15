@@ -180,5 +180,10 @@ class GLSLShader {	/*! GLSLShader class. */
 		GLuint pgm_handle = 0;  // handle to linked shader program object
 		GLboolean is_linked = GL_FALSE; // has the program successfully linked?
 		std::string log_string; // log for OpenGL compiler and linker messages
+
+		// uniform name -> location, filled on first use. std::less<> lets find() take a
+		// const char* directly (no std::string built per lookup).
+		std::map<std::string, GLint, std::less<>> uniformLocations;
+		GLint CachedLocation(GLchar const* name);   // cached glGetUniformLocation; logs a missing name once
 };
 #endif /* GLSLSHADER_H */
