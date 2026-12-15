@@ -11,9 +11,9 @@ Copyright (C) 2026 DigiPen Institute of Technology. All rights reserved.
 /*________________________________________________________________________*/
 #pragma once
 #include <Registry.h>
-
 #include "RenderUtils.h"
 #include "glslshader.h"
+#include "FrameBuffer.h"
 
 class GraphicsSystem {
 	public:
@@ -162,20 +162,66 @@ class GraphicsSystem {
 		* \param[in] camHalfExtent	- The camera's viewport half extent.
 		*/
 		bool IsInView(const Vec2& pos, const Vec2& scale, const Vec2& camPos, const Vec2& camHalfExtent);
+
+		/*!
+		* \brief Queue one map grid cell to be (re)drawn into the minimap atlas.
+		* \param[in] x	- The cell's column in the map grid.
+		* \param[in] y	- The cell's row in the map grid.
+		*/
+		void QueueAtlasCell(int x, int y);
+
+		/*!
+		* \brief Draws up to MINIMAP_CELLS_PER_FRAME queued cells into the atlas.
+		* \param[in, out] registry	- The entity registry.
+		* \param[in, out] shader	- The shader to draw with (sprite).
+		* \param[in] cullingMask	- The minimap camera's culling mask.
+		* \return True if any cell was drawn this frame.
+		*/
+		bool StepMinimapAtlas(Registry& registry, GLSLShader& shader, uint64_t cullingMask);
+
+		/*!
+		* \brief Draws tilemaps + environment + lava seen by the given view (used by atlas cells)
+		* \param[in, out] registry	- The entity registry.
+		* \param[in, out] shader	- The shader to draw with (sprite).
+		* \param[in] cullingMask	- The minimap camera's culling mask.
+		* \param[in] vp				- The view-projection matrix of the view.
+		* \param[in] viewCenter		- The view's (world) centre, for culling.
+		* \param[in] viewHalfExtent	- The view's half extent, for culling.
+		*/
+		void DrawMinimapScene(Registry& registry, GLSLShader& shader, uint64_t cullingMask, const Mat3& vp,
+			const Vec2& viewCenter, const Vec2& viewHalfExtent);
 	public:
 		Color playerColour{ 1.f, 1.f, 1.f, 1.f };	// Colour to render player in minimap
 		Color enemyColour{ 1.f, 0.f, 0.f, 1.f };	// colour to render enemies in minimap
 
 		Vec2 backgroundOffset{0.f, 0.f};			// sprite offset for background texture
 		Vec2 backgroundSize{1.f, 1.f};				// sprite size for background texture
-		bool instancingFlag{ true };				// the flag to toggle between instanced and non-instance rendering
-		bool postProcessFlag{ true };				// the flag to toggle post processing
 	private:
 		std::string background{};					// the name of the texture to draw as background
 		std::vector<BatchInfo> batchOffSets;		// holds batch info (texture, count) for instanced rendering
 		std::vector<InstanceData> xforms;			// a containter to hold entities' xforms for instanced rendering
 
+		std::vector<char> atlasReady, atlasQueued;	// per cell, index = y * atlasGridW + x
+		std::vector<std::pair<int, int>> atlasQueue;
+		FrameBuffer minimapAtlas;					// only colour
+		
+		GLuint atlasDepth{ 0 };						// temporary depth renderbuffer while drawing
+		int atlasGridW{ 0 }, atlasGridH{ 0 };
+#ifdef PLATFORM_WINDOWS
+		static constexpr int MINIMAP_CELL_PX{ 256 };		// zoomed in: 1 cell = 256 px on the 256 px minimap
+#else
+		static constexpr int MINIMAP_CELL_PX{ 128 };		// Android never zooms in (~64 px per cell)
+#endif
+		static constexpr int MINIMAP_CELLS_PER_FRAME{ 7 };	// spread pre-drawing over frames
+		static constexpr int MINIMAP_CELL_GUTTER{ 2 };		// transparent px around each cell (no bleeding)
+
+		int atlasCellPx{ MINIMAP_CELL_PX };
+
 		float normalisedDepthDivisor{};
 		float clear_colour[4]{ 0.0f, 0.0f, 0.0f, 0.0f };		// the colour to clear the buffer with, rgba normalize components in range 0.0f to 1.0f
 		bool useTexAsBackground{ true };						// whether to draw background with texture or colour, true for texture
+		bool atlasCreated{ false };
+	public:
+		bool instancingFlag{ true };				// the flag to toggle between instanced and non-instance rendering
+		bool postProcessFlag{ true };				// the flag to toggle post processing
 };

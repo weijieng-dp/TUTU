@@ -7,7 +7,7 @@ layout(location = 1) in vec2 aVertexTexCoord;
 uniform float       ndcDepth;
 uniform mat3        mdl_to_ndc;
 
-out vec2 vTexCoord;
+out highp vec2 vTexCoord;
 
 void main() {
     vec3 pos = mdl_to_ndc * vec3(vp, 1.0);

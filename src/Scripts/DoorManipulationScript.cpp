@@ -17,6 +17,14 @@ Copyright (C) 2025 DigiPen Institute of Technology. All rights reserved.
 #include "BlindManipulationScript.h"
 #include "DialogueScript.h"
 
+// Queue a room's cells to be redrawn in the minimap atlas (old thumbnail stays visible until redrawn).
+static void MarkMinimapTileDirty(int tileIdx) {
+	if (tileIdx == -1) return;
+	auto& pdm{ *CEO::Get<PersistentDataManager>() };
+	if (!pdm.Get<std::vector<int>>("MinimapAtlasDirtyTiles")) pdm.Set("MinimapAtlasDirtyTiles", std::vector<int>{});
+	pdm.Get<std::vector<int>>("MinimapAtlasDirtyTiles")->push_back(tileIdx);
+}
+
 void DoorManipulationScript::OnStart(Registry& registry) {
 	auto& mapManager{ *CEO::Instance().Get<MapManager>() };
 	auto hierarchyComp{ GetComponent<HierarchyComponnent>(registry) };
@@ -142,6 +150,7 @@ void DoorManipulationScript::OpenDoor(Registry& registry) {
 		else registry.GetComponent<ActiveComponent>(doorSpriteEnt)->isActiveSelf = false;
 
 		doorOpened = true;	// set door opened to true
+		MarkMinimapTileDirty(tileInstanceIndex);	// door sprite changed: redraw this room's atlas cells
 	}
 
 	if (!doorOpened || !postProcessEnt || tile->gimmickType != GimmickType::BLIND) return;
@@ -175,6 +184,7 @@ void DoorManipulationScript::CloseDoor(Registry& registry) {
 			doorChildEnt = registry.GetComponent<HierarchyComponnent>(doorChildEnt)->nextSibling;
 		}
 		registry.GetComponent<DoorManipulationScript>(ent)->doorOpened = false;	// reset door open flag to false
+		MarkMinimapTileDirty(doorScript->tileInstanceIndex);	// this door's room changed on the minimap
 	}
 
 	doorOpened = false;

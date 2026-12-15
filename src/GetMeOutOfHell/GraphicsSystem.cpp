@@ -562,6 +562,10 @@ void GraphicsSystem::UpdateMinimap(Registry& registry) {
     
     if (!minimapCamEnt || !minimapEnt || !*minimapCamEnt || !*minimapEnt) return;   // if trackers are invalid, end function early
 
+    // Pre-draw queued atlas cells
+    const bool atlasChanged{ StepMinimapAtlas(registry, CEO::Get<ResourceManager>()->GetShader("sprite"),
+        registry.GetComponent<CameraComponent>(*minimapCamEnt)->cullingMask) };
+
     auto toggle{ CEO::Get<PersistentDataManager>()->Get<bool>("ToggleMinimapOffDuringCombat") };    // get toggle flag for toggling minimap off during combat
     auto isCombat{ CEO::Get<PersistentDataManager>()->Get<bool>("InCombat") };                      // get combat flag for tracking whether player is in combat
 
@@ -575,97 +579,45 @@ void GraphicsSystem::UpdateMinimap(Registry& registry) {
         const auto& minimapCamTransformComp{ *registry.GetComponent<TransformComponent>(*minimapCamEnt) };
 
         const Vec2 camHalfExtent{ minimapCam.viewportSize * 0.75f };                    // get camera's viewport halfextent for view culling
+        const Vec2 cullHalfExtent{ minimapCam.viewportSize * 0.5f };                    // exactly what the minimap camera shows
         shader.Use();
-        if (isMinimapCamDirty && *isMinimapCamDirty) {          // update minimap environment/background if dirty flag is set 
-            const float halfChunkSize{ TilemapComponent::CHUNK_SIZE * 0.5f };
+        if ((isMinimapCamDirty && *isMinimapCamDirty) || atlasChanged) {    // camera moved or new atlas cells ready
             ScreenManager::minimapStaticScreenBuffer.Bind();    // bind the framebuffer
             glViewport(0, 0, ScreenManager::minimapStaticScreenBuffer.Width(), ScreenManager::minimapStaticScreenBuffer.Height());
             glClearColor(clear_colour[0], clear_colour[1], clear_colour[2], 0.f);
             glClearDepthf(0.f);
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-            // Get all visible tilemap entities
-            auto tilemaps{ CEO::Get<LayerManager>()->GetEntitiesVisibleWithComponent<TilemapComponent>(minimapCam.cullingMask) };
-            // Get visible environment entities + lave entities
-            auto environments{ layerManager.GetEntitiesVisibleWithComponentsByLayerName<SpriteRendererComponent, TransformComponent>(minimapCam.cullingMask, "Environment") };
-            auto lava{ layerManager.GetEntitiesVisibleWithComponentsByLayerName<SpriteRendererComponent, TransformComponent>(minimapCam.cullingMask, "Lava") };
-            // Lambda function for rendering environment entities
-            auto renderEnvironment = [&](const std::vector<EntityRegistry::Entity>& entity) {
-                for (auto ent : entity) {               // loop through each environment entity
-                    if (!usm.IsActive(ent)) continue;   // skip if entity is inactive
-                    auto& sprite{ *registry.GetComponent<SpriteRendererComponent>(ent) };
-                    if (!sprite.visible) continue;      // skip if entity is not visible
-                    // check and skip if environment entity is not within camera's view
-                    auto& transformComp{ *registry.GetComponent<TransformComponent>(ent) };
-                    if (!IsInView(transformComp.transform, minimapCamTransformComp.translate, camHalfExtent)) continue;
+            if (atlasCreated) {                             // one quad per ready cell, sampled from the atlas
+                auto& mapManager{ *CEO::Get<MapManager>() };
+                const Vec2 tm{ mapManager.GetTileMultiplier() };
+                const float aw{ static_cast<float>(minimapAtlas.Width()) }, ah{ static_cast<float>(minimapAtlas.Height()) };
+                const float g{ static_cast<float>(MINIMAP_CELL_GUTTER) };
+                const float inner{ atlasCellPx - 2.f * g };
 
-                    float normalisedDepth{ registry.GetComponent<LayerComponent>(ent)->renderPriority * normalisedDepthDivisor };
-                    Mat3 xform{ minimapCam.vp * transformComp.transform };          // extract the entity transform
-
-                    sprite.texture->BindTexture();                      // bind environment entity's texture
-                    shader.SetUniform("uColour", sprite.color);         // set color modulation
-                    shader.SetUniform("spriteOrigin", sprite.start);    // set environment entity's sprite origin
-                    shader.SetUniform("spriteSize", sprite.size);       // set environment entity's sprite size
-                    shader.SetUniform("tile", sprite.tile);             // set environment entity's tile amount
-                    shader.SetUniform("ndcDepth", normalisedDepth);     // pass normalised depth into shader
-                    shader.SetUniform("uEmissionState", 0);             // set environment entity's emissive state to 0
-                    shader.SetUniform("mdl_to_ndc", xform);             // pass entity transform into shader
-
-                    renderUtils.RenderQuad();                           // render the environment entity as a quad
-                    sprite.texture->UnbindTexture();                    // unbind environment entity's texture
-                }
-            };
-
-            renderUtils.BindQuadVAO();
-
-            shader.SetUniform("uColour", Color{ 1.f, 1.f, 1.f, 1.f });
-            shader.SetUniform("uUseTex", true);             // set use texture flag to true
-            shader.SetUniform("uTex2d", 0);                 // set texture unit as 0
-            shader.SetUniform("uEmissionState", 0);         // disable emission
-            for (auto ent : tilemaps) {                     // draw tilemaps to minimap static framebuffer
-                if (!usm.IsActive(ent)) continue;           // skip if tilemap is inactive
-
-                auto& tileMap{ *registry.GetComponent<TilemapComponent>(ent) };
-                if (!tileMap.tileset) continue;             // skip if there is no tileset
-
-                auto& transform{ *registry.GetComponent<TransformComponent>(ent) };
-                auto& layerComp{ *registry.GetComponent<LayerComponent>(ent) };
-
-                const Vec2 tilemapPos{ transform.transform.m[6], transform.transform.m[7] },
-                    chunkSize{ transform.scale.x * TilemapComponent::CHUNK_SIZE, transform.scale.y * TilemapComponent::CHUNK_SIZE };
-
-                tileMap.tileset->texture->BindTexture();
-                shader.SetUniform("ndcDepth", layerComp.renderPriority * normalisedDepthDivisor);
-                for (auto& chunk : tileMap.chunks) {
-                    Vec2 chunkPos{
-                        tilemapPos.x + chunk.first.chunkX * TilemapComponent::CHUNK_SIZE + halfChunkSize,
-                        tilemapPos.y + chunk.first.chunkY * TilemapComponent::CHUNK_SIZE + halfChunkSize
-                    };
-                    // skip if tilemap is not within camera's view
-                    if (!IsInView(chunkPos, chunkSize, minimapCamTransformComp.translate, camHalfExtent)) continue;
-
-                    for (int row{}; row < TilemapComponent::CHUNK_SIZE; ++row) {
-                        for (int col{}; col < TilemapComponent::CHUNK_SIZE; ++col) {
-                            int spriteID{ chunk.second[row * TilemapComponent::CHUNK_SIZE + col].spriteID };
-                            if (spriteID == -1 || spriteID >= tileMap.tileset->sprites.size()) continue;
-
-                            const auto& spriteInfo{ tileMap.tileset->sprites[spriteID] };
-                            shader.SetUniform("mdl_to_ndc", minimapCam.vp * transform.transform *
-                                Mat3::Translation(chunk.first.chunkX * TilemapComponent::CHUNK_SIZE + col + 0.5f,
-                                    chunk.first.chunkY * TilemapComponent::CHUNK_SIZE + row + 0.5f));
-                            shader.SetUniform("spriteOrigin", spriteInfo.min);
-                            shader.SetUniform("spriteSize", spriteInfo.max - spriteInfo.min);
-                            renderUtils.RenderQuadRaw();
-                        }
+                renderUtils.BindQuadVAO();
+                glBindTexture(GL_TEXTURE_2D, minimapAtlas.ColorBufferTex());
+                shader.SetUniform("uColour", Color{ 1.f, 1.f, 1.f, 1.f });
+                shader.SetUniform("uUseTex", true);             // set use texture flag to true
+                shader.SetUniform("uTex2d", 0);                 // set texture unit as 0
+                shader.SetUniform("uEmissionState", 0);         // disable emission
+                shader.SetUniform("tile", Vec2{ 1.f, 1.f });    // whole cell, no repeat
+                shader.SetUniform("ndcDepth", normalisedDepthDivisor);
+                shader.SetUniform("spriteSize", Vec2{ inner / aw, inner / ah });
+                for (int y{}; y < atlasGridH; ++y) {
+                    for (int x{}; x < atlasGridW; ++x) {
+                        if (!atlasReady[y * atlasGridW + x]) continue;     // not drawn into the atlas yet
+                        const Vec2 c{ mapManager.ConvertGridToWorld({ x, y }) };
+                        if (!IsInView(c, tm, minimapCamTransformComp.translate, cullHalfExtent)) continue;
+                        shader.SetUniform("spriteOrigin", Vec2{ (x * atlasCellPx + g) / aw, (y * atlasCellPx + g) / ah });
+                        shader.SetUniform("mdl_to_ndc", minimapCam.vp * Mat3::Translation(c.x, c.y) * Mat3::Scale(tm.x, tm.y));
+                        renderUtils.RenderQuadRaw();
                     }
                 }
-                tileMap.tileset->texture->UnbindTexture();
+                glBindTexture(GL_TEXTURE_2D, 0);
             }
-
-            renderEnvironment(environments);        // render the environment entities (excluding lava)
-            renderEnvironment(lava);                // render the lava environment entities
             ScreenManager::minimapStaticScreenBuffer.Unbind();
-            *isMinimapCamDirty = false;
+            if (isMinimapCamDirty) *isMinimapCamDirty = false;
         }
         // Draw the dynamic portion of minimap (such as entities)
         ScreenManager::minimapScreenBuffer.Bind();
@@ -692,7 +644,7 @@ void GraphicsSystem::UpdateMinimap(Registry& registry) {
                     if (!sprite.visible) continue;      // skip if entity is not visible
                     // skip if entity is not within camera's view
                     auto& transformComp{ *registry.GetComponent<TransformComponent>(ent) };
-                    if (!IsInView(transformComp.transform, minimapCamTransformComp.translate, camHalfExtent)) continue;
+                    if (!IsInView(transformComp.transform, minimapCamTransformComp.translate, cullHalfExtent)) continue;
 
                     float normalisedDepth{ registry.GetComponent<LayerComponent>(ent)->renderPriority * normalisedDepthDivisor };
                     Mat3 xform{ minimapCam.vp * transformComp.transform };  // extract the entity transform
@@ -702,7 +654,7 @@ void GraphicsSystem::UpdateMinimap(Registry& registry) {
                     shader.SetUniform("mdl_to_ndc", xform);                 // pass entity transform into shader
                     renderUtils.RenderCircleRaw();                          // render the circle
                 }
-                };
+            };
 
             shader.SetUniform("uUseTex", false);        // set use texture flag to false
             shader.SetUniform("uTex2d", 0);             // set texture unit as 0
@@ -715,6 +667,198 @@ void GraphicsSystem::UpdateMinimap(Registry& registry) {
         }
         ScreenManager::minimapScreenBuffer.Unbind();
     }
+}
+
+void GraphicsSystem::DrawMinimapScene(Registry& registry, GLSLShader& shader, uint64_t cullingMask,
+    const Mat3& vp, const Vec2& viewCenter, const Vec2& viewHalfExtent) {
+    auto& renderUtils{ *CEO::Get<RenderUtils>() };
+    auto& layerManager{ *CEO::Get<LayerManager>() };
+    auto& usm{ *CEO::Get<UpdateStackManager>() };
+    const float halfChunkSize{ TilemapComponent::CHUNK_SIZE * 0.5f };
+
+    // Get all visible tilemap entities
+    auto tilemaps{ layerManager.GetEntitiesVisibleWithComponent<TilemapComponent>(cullingMask) };
+    // Get visible environment entities + lava entities
+    auto environments{ layerManager.GetEntitiesVisibleWithComponentsByLayerName<SpriteRendererComponent, TransformComponent>(cullingMask, "Environment") };
+    auto lava{ layerManager.GetEntitiesVisibleWithComponentsByLayerName<SpriteRendererComponent, TransformComponent>(cullingMask, "Lava") };
+    // Lambda function for rendering environment entities
+    auto renderEnvironment = [&](const std::vector<EntityRegistry::Entity>& entity) {
+        for (auto ent : entity) {               // loop through each environment entity
+            if (!usm.IsActive(ent)) continue;   // skip if entity is inactive
+            auto& sprite{ *registry.GetComponent<SpriteRendererComponent>(ent) };
+            if (!sprite.visible) continue;      // skip if entity is not visible
+            // check and skip if environment entity is not within the view
+            auto& transformComp{ *registry.GetComponent<TransformComponent>(ent) };
+            if (!IsInView(transformComp.transform, viewCenter, viewHalfExtent)) continue;
+
+            float normalisedDepth{ registry.GetComponent<LayerComponent>(ent)->renderPriority * normalisedDepthDivisor };
+            Mat3 xform{ vp * transformComp.transform };                 // extract the entity transform
+
+            sprite.texture->BindTexture();                      // bind environment entity's texture
+            shader.SetUniform("uColour", sprite.color);         // set color modulation
+            shader.SetUniform("spriteOrigin", sprite.start);    // set environment entity's sprite origin
+            shader.SetUniform("spriteSize", sprite.size);       // set environment entity's sprite size
+            shader.SetUniform("tile", sprite.tile);             // set environment entity's tile amount
+            shader.SetUniform("ndcDepth", normalisedDepth);     // pass normalised depth into shader
+            shader.SetUniform("uEmissionState", 0);             // set environment entity's emissive state to 0
+            shader.SetUniform("mdl_to_ndc", xform);             // pass entity transform into shader
+
+            renderUtils.RenderQuad();                           // render the environment entity as a quad
+            sprite.texture->UnbindTexture();                    // unbind environment entity's texture
+        }
+    };
+
+    renderUtils.BindQuadVAO();
+    shader.SetUniform("uColour", Color{ 1.f, 1.f, 1.f, 1.f });
+    shader.SetUniform("uUseTex", true);             // set use texture flag to true
+    shader.SetUniform("uTex2d", 0);                 // set texture unit as 0
+    shader.SetUniform("uEmissionState", 0);         // disable emission
+    shader.SetUniform("tile", Vec2{ 1.f, 1.f });    // tiles are drawn once each, no repeat
+    for (auto ent : tilemaps) {                     // draw tilemaps
+        if (!usm.IsActive(ent)) continue;           // skip if tilemap is inactive
+
+        auto& tileMap{ *registry.GetComponent<TilemapComponent>(ent) };
+        if (!tileMap.tileset) continue;             // skip if there is no tileset
+
+        auto& transform{ *registry.GetComponent<TransformComponent>(ent) };
+        auto& layerComp{ *registry.GetComponent<LayerComponent>(ent) };
+
+        // World-space tile size, taken from the world matrix: tilemaps nested under scaled parents
+        // (e.g. door Top_tile under Doors x250 and a door x1.28) have a local scale of ~1 but tiles of ~320 units.
+        const Mat3& world{ transform.transform };
+        const Vec2 tilemapPos{ world.m[6], world.m[7] },
+            tileScale{ std::sqrt(world.m[0] * world.m[0] + world.m[1] * world.m[1]),
+                       std::sqrt(world.m[3] * world.m[3] + world.m[4] * world.m[4]) },
+            chunkSize{ tileScale.x * TilemapComponent::CHUNK_SIZE, tileScale.y * TilemapComponent::CHUNK_SIZE };
+
+        tileMap.tileset->texture->BindTexture();
+        shader.SetUniform("ndcDepth", layerComp.renderPriority * normalisedDepthDivisor);
+        for (auto& chunk : tileMap.chunks) {
+            // chunk centre in world space (chunk offsets are in tiles, so scale them like the tiles are)
+            Vec2 chunkPos{
+                tilemapPos.x + (chunk.first.chunkX * TilemapComponent::CHUNK_SIZE + halfChunkSize) * tileScale.x,
+                tilemapPos.y + (chunk.first.chunkY * TilemapComponent::CHUNK_SIZE + halfChunkSize) * tileScale.y
+            };
+            // skip if chunk is not within the view
+            if (!IsInView(chunkPos, chunkSize, viewCenter, viewHalfExtent)) continue;
+
+            for (int row{}; row < TilemapComponent::CHUNK_SIZE; ++row) {
+                for (int col{}; col < TilemapComponent::CHUNK_SIZE; ++col) {
+                    int spriteID{ chunk.second[row * TilemapComponent::CHUNK_SIZE + col].spriteID };
+                    if (spriteID == -1 || spriteID >= tileMap.tileset->sprites.size()) continue;
+
+                    const auto& spriteInfo{ tileMap.tileset->sprites[spriteID] };
+                    shader.SetUniform("mdl_to_ndc", vp * transform.transform *
+                        Mat3::Translation(chunk.first.chunkX * TilemapComponent::CHUNK_SIZE + col + 0.5f,
+                            chunk.first.chunkY * TilemapComponent::CHUNK_SIZE + row + 0.5f));
+                    shader.SetUniform("spriteOrigin", spriteInfo.min);
+                    shader.SetUniform("spriteSize", spriteInfo.max - spriteInfo.min);
+                    renderUtils.RenderQuadRaw();
+                }
+            }
+        }
+        tileMap.tileset->texture->UnbindTexture();
+    }
+
+    renderEnvironment(environments);        // render the environment entities (excluding lava)
+    renderEnvironment(lava);                // render the lava environment entities
+}
+
+void GraphicsSystem::QueueAtlasCell(int x, int y) {
+    if (x < 0 || y < 0 || x >= atlasGridW || y >= atlasGridH) return;
+    const int i{ y * atlasGridW + x };
+    if (atlasQueued[i]) return;         // already waiting to be drawn
+    atlasQueued[i] = 1;
+    atlasQueue.emplace_back(x, y);
+}
+
+bool GraphicsSystem::StepMinimapAtlas(Registry& registry, GLSLShader& shader, uint64_t cullingMask) {
+    auto& pdm{ *CEO::Get<PersistentDataManager>() };
+    auto& mapManager{ *CEO::Get<MapManager>() };
+
+    // 1) Full rebuild (scene load via MapSpawner): reset every cell, the map may have changed
+    bool fullClear{ false };
+    if (auto rebuild{ pdm.Get<bool>("MinimapAtlasRebuild") }; rebuild && *rebuild) {
+        *rebuild = false;
+        if (!atlasCreated) {
+            atlasGridW = mapManager.GetMapGridWidth();
+            atlasGridH = mapManager.GetMapGridHeight();
+            GLint maxTex{};
+            glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTex);
+            while (atlasCellPx > 32 && atlasCellPx * std::max(atlasGridW, atlasGridH) > maxTex) atlasCellPx /= 2;
+            minimapAtlas.Init(atlasGridW * atlasCellPx, atlasGridH * atlasCellPx, FrameBuffer::ATTACH_COLOR, true);
+            glBindTexture(GL_TEXTURE_2D, minimapAtlas.ColorBufferTex());
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            glBindTexture(GL_TEXTURE_2D, 0);
+            atlasCreated = true;
+        }
+        atlasReady.assign(atlasGridW * atlasGridH, 0);
+        atlasQueued.assign(atlasGridW * atlasGridH, 0);
+        atlasQueue.clear();
+        for (int i{}; i < static_cast<int>(mapManager.GetTileInstanceSize()); ++i)
+            if (auto tile{ mapManager.GetTileInstance(i) })
+                for (const auto& p : mapManager.CalculateGridPos(*tile)) QueueAtlasCell(p.first, p.second);
+        fullClear = true;
+    }
+    if (!atlasCreated) return false;
+
+    // 2) Individual rooms (doors): queue only, old thumbnails stay visible until redrawn
+    if (auto dirty{ pdm.Get<std::vector<int>>("MinimapAtlasDirtyTiles") }; dirty && !dirty->empty()) {
+        for (int idx : *dirty)
+            if (auto tile{ mapManager.GetTileInstance(idx) })
+                for (const auto& p : mapManager.CalculateGridPos(*tile)) QueueAtlasCell(p.first, p.second);
+        dirty->clear();
+    }
+    if (atlasQueue.empty()) return false;
+
+    // 3) Draw up to MINIMAP_CELLS_PER_FRAME cells
+    minimapAtlas.Bind();
+    if (!atlasDepth) {                              // temporary depth, freed once the queue drains
+        glGenRenderbuffers(1, &atlasDepth);
+        glBindRenderbuffer(GL_RENDERBUFFER, atlasDepth);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, minimapAtlas.Width(), minimapAtlas.Height());
+        glBindRenderbuffer(GL_RENDERBUFFER, 0);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, atlasDepth);
+    }
+    glClearColor(clear_colour[0], clear_colour[1], clear_colour[2], 0.f);
+    glClearDepthf(0.f);
+    if (fullClear) {                                // one full clear: no tile reload on mobile GPUs
+        glViewport(0, 0, minimapAtlas.Width(), minimapAtlas.Height());
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    }
+    shader.Use();
+    glEnable(GL_SCISSOR_TEST);
+    const Vec2 tm{ mapManager.GetTileMultiplier() };
+    const int g{ MINIMAP_CELL_GUTTER }, inner{ atlasCellPx - 2 * MINIMAP_CELL_GUTTER };
+    for (int n{}; n < MINIMAP_CELLS_PER_FRAME && !atlasQueue.empty(); ++n) {
+        const auto [x, y] { atlasQueue.back() };
+        atlasQueue.pop_back();
+        const int i{ y * atlasGridW + x };
+        atlasQueued[i] = 0;
+
+        glScissor(x * atlasCellPx, y * atlasCellPx, atlasCellPx, atlasCellPx);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);         // just this cell + its gutter
+        glViewport(x * atlasCellPx + g, y * atlasCellPx + g, inner, inner);
+
+        const Vec2 c{ mapManager.ConvertGridToWorld({ x, y }) };
+        const Mat3 cellVP{ Mat3::Scale(2.f / tm.x, 2.f / tm.y) * Mat3::Translation(-c.x, -c.y) };
+        DrawMinimapScene(registry, shader, cullingMask, cellVP, c, Vec2{ tm.x * 0.5f, tm.y * 0.5f });
+        atlasReady[i] = 1;
+    }
+    glDisable(GL_SCISSOR_TEST);
+
+    if (atlasQueue.empty()) {                       // finished: drop the depth buffer
+#ifndef PLATFORM_WINDOWS
+        const GLenum depthAtt{ GL_DEPTH_ATTACHMENT };
+        glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, &depthAtt);      // don't write depth back (mobile GPUs)
+#endif
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, 0);
+        glDeleteRenderbuffers(1, &atlasDepth);
+        atlasDepth = 0;
+    }
+    minimapAtlas.Unbind();
+    return true;
 }
 
 void GraphicsSystem::DrawMinimap(Registry& registry, GLSLShader& shader) {
@@ -741,6 +885,7 @@ void GraphicsSystem::DrawMinimap(Registry& registry, GLSLShader& shader) {
         shader.SetUniform("uColour", Color(1.f, 1.f, 1.f, 1.f));    // reset colour to white
         shader.SetUniform("spriteOrigin", Vec2(0.f, 0.f));          // set sprite origin to default
         shader.SetUniform("spriteSize", Vec2(1.f, 1.f));            // set sprite size to default
+        shader.SetUniform("tile", Vec2(1.f, 1.f));                  // full texture, no repeat
         shader.SetUniform("ndcDepth", (minimapRenderPriority + 1) * normalisedDepthDivisor);    // pass normalised depth into shader
         shader.SetUniform("mdl_to_ndc", CEO::Get<CameraManager>()->GetProjection() * minimapTransform.transform * Mat3::Scale(0.8f, 0.8f));
         shader.SetUniform("uEmissionState", 0);                     // set emission state to 0
@@ -762,6 +907,8 @@ void GraphicsSystem::Free() {
 #ifdef _DEBUG
         LOGI("Start of GraphicsSystem Cleanup");
 #endif
+        if (atlasDepth) { glDeleteRenderbuffers(1, &atlasDepth); atlasDepth = 0; }  // free minimap atlas
+        if (atlasCreated) { minimapAtlas.Free(); atlasCreated = false; }
         CEO::Instance().Get<RenderUtils>()->Free();        // free up the vaos and vbos in renderUtils
 #ifdef EditorFlag
         CEO::Instance().GetManager<DebugRender>()->Free();  // free up the vaos and vbos used in DebugRender (for instancing)
