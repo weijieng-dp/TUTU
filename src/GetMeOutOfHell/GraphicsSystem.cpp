@@ -665,6 +665,7 @@ void GraphicsSystem::UpdateMinimap(Registry& registry) {
             renderEnvironment(environments);        // render the environment entities (excluding lava)
             renderEnvironment(lava);                // render the lava environment entities
             ScreenManager::minimapStaticScreenBuffer.Unbind();
+            *isMinimapCamDirty = false;
         }
         // Draw the dynamic portion of minimap (such as entities)
         ScreenManager::minimapScreenBuffer.Bind();

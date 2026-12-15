@@ -54,6 +54,7 @@ private:
 
     float lerpTimer{};
   
+    bool wasRoomCleared{ false };               // RoomCleared value seen last frame
     bool isMinimapCamLerping{ false };          // a flag to track whether minimap camera is lerping
 };
 REFL_AUTO(

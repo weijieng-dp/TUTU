@@ -53,10 +53,12 @@ void MinimapScript::OnStart(Registry& registry) {
 
 void MinimapScript::OnUpdate(Registry & registry, float dt, bool) {
 	auto cleared{ CEO::Get<PersistentDataManager>()->Get<bool>("RoomCleared") };	// get room cleared tracker
-	if (cleared && *cleared) {	// if room is cleared
+	const bool isCleared{ cleared && *cleared };
+	if (isCleared && !wasRoomCleared) {
 		auto vpSize{ CEO::Get<PersistentDataManager>()->Get<Vec2>("InitVPSize") };
 		UpdateMinimapCam(targetPos, vpSize ? *vpSize : Vec2(10240.f, 10240.f));		// update minimap camera to zoom out
 	}
+	wasRoomCleared = isCleared;
 
 	if (isMinimapCamLerping) {
 		auto minimapCamera{ CEO::Get<PersistentDataManager>()->Get<EntityRegistry::Entity>("MinimapCamEnt") };	// get thhe minimap camera entity id
@@ -84,7 +86,6 @@ void MinimapScript::OnUpdate(Registry & registry, float dt, bool) {
 		if (tPos >= 1.f && tSize >= 1.f) {				// check if lerp is over
 			isMinimapCamLerping = false;
 			lerpTimer = 0.f;
-			CEO::Get<PersistentDataManager>()->Set("IsMinimapCamDirty", false);	// set minimapcamdirty flag to false
 		}
 	}
 };
