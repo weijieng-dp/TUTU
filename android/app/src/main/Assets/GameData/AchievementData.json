@@ -3,62 +3,62 @@
     {
       "achievementName": "First Blood",
       "unlockType": "ENEMY",
-      "unlockCount": 4,
+      "unlockCount": 45,
       "rewardType": "ENEMY",
       "rewardItem": [ "MEDIUM" ],
       "requirements": [ "" ],
       "flavourText": "Unlocked Medium Enemies",
-      "unlockText": "Kill 4 Enemies In Total"
+      "unlockText": "Kill 45 Enemies In Total"
     },
     {
       "achievementName": "Apex Predators",
-      "unlockType": "ENEMY",
-      "unlockCount": 12,
+      "unlockType": "MEDIUM_ENEMY",
+      "unlockCount": 60,
       "rewardType": "ENEMY",
       "rewardItem": [ "LARGE" ],
-      "requirements": [ "" ],
+      "requirements": [ "First Blood" ],
       "flavourText": "Unlocked Large Enemies",
-      "unlockText": "Kill 12 Enemies In Total"
+      "unlockText": "Kill 60 Medium Enemies"
     },
     {
       "achievementName": "Bending Space",
       "unlockType": "TILES",
-      "unlockCount": 2,
+      "unlockCount": 6,
       "rewardType": "TILES",
       "rewardItem": [ "lshape_ur", "lshape_ul" ],
       "requirements": [ "" ],
       "flavourText": "Unlocked L Tiles",
-      "unlockText": "Place down 2 Tiles"
+      "unlockText": "Place down 6 Tiles"
     },
     {
       "achievementName": "Mirror Maze",
       "unlockType": "TILES",
-      "unlockCount": 4,
+      "unlockCount": 18,
       "rewardType": "TILES",
       "rewardItem": [ "lshape_dr", "lshape_dl" ],
-      "requirements": [ "" ],
+      "requirements": [ "Bending Space" ],
       "flavourText": "Unlocked Reverse L Tiles",
-      "unlockText": "Place down 4 Tiles"
+      "unlockText": "Place down 18 Tiles"
     },
     {
       "achievementName": "Perfect Square",
       "unlockType": "TILES",
-      "unlockCount": 6,
+      "unlockCount": 30,
       "rewardType": "TILES",
       "rewardItem": [ "2x2" ],
-      "requirements": [ "" ],
+      "requirements": [ "Mirror Maze" ],
       "flavourText": "Unlocked 2x2 Tiles",
-      "unlockText": "Place down 6 Tiles"
+      "unlockText": "Place down 30 Tiles"
     },
     {
       "achievementName": "Outbreak!",
       "unlockType": "ITEM",
-      "unlockCount": 1,
+      "unlockCount": 3,
       "rewardType": "GIMMICK",
       "rewardItem": [ "SWARM" ],
       "requirements": [ "" ],
       "flavourText": "Unlocked Swarm",
-      "unlockText": "Upgrade Projectile"
+      "unlockText": "Upgrade Projectile 3 Times"
     },
     {
       "achievementName": "Into Darkness",
@@ -73,12 +73,12 @@
     {
       "achievementName": "Fast Feet",
       "unlockType": "WIN",
-      "unlockCount": 2,
+      "unlockCount": 4,
       "rewardType": "GIMMICK",
       "rewardItem": [ "FAST ENEMIES" ],
-      "requirements": [ "" ],
+      "requirements": [ "Into Darkness" ],
       "flavourText": "Unlocked Fast Enemies",
-      "unlockText": "Win 2 Runs"
+      "unlockText": "Win 4 Runs"
     },
     {
       "achievementName": "The Final Door",
@@ -86,7 +86,7 @@
       "unlockCount": 1,
       "rewardType": "ENDGAME",
       "rewardItem": [ "" ],
-      "requirements": [ "Apex Predators", "Perfect Square", "Mirror Maze", "Into Darkness", "Outbreak!" ],
+      "requirements": [ "First Blood", "Apex Predators", "Bending Space", "Mirror Maze", "Perfect Square", "Outbreak!", "Into Darkness", "Fast Feet" ],
       "flavourText": "One More Time...",
       "unlockText": "Unlock Everything"
     }

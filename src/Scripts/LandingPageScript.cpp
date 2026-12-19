@@ -31,27 +31,12 @@ void LandingPageScript::OnUpdate(Registry &, float, bool)
     if(Input::IsPointerPressed(0))
 	{
 #endif
-		CEO::Instance().GetManager<AchievementManager>()->UpdateTracker("ENEMY");
-		CEO::Instance().GetManager<AchievementManager>()->UpdateTracker("ENEMY");
-		CEO::Instance().GetManager<AchievementManager>()->UpdateTracker("ENEMY");
-		CEO::Instance().GetManager<AchievementManager>()->UpdateTracker("ENEMY");
-		CEO::Instance().GetManager<AchievementManager>()->UpdateTracker("ENEMY");
-		CEO::Instance().GetManager<AchievementManager>()->UpdateTracker("ENEMY");
-		CEO::Instance().GetManager<AchievementManager>()->UpdateTracker("ENEMY");
-		CEO::Instance().GetManager<AchievementManager>()->UpdateTracker("ENEMY");
-		CEO::Instance().GetManager<AchievementManager>()->UpdateTracker("ENEMY");
-		CEO::Instance().GetManager<AchievementManager>()->UpdateTracker("ENEMY");
-		CEO::Instance().GetManager<AchievementManager>()->UpdateTracker("ENEMY");
-		CEO::Instance().GetManager<AchievementManager>()->UpdateTracker("ENEMY");
-		CEO::Instance().GetManager<AchievementManager>()->UpdateTracker("TILES");
-		CEO::Instance().GetManager<AchievementManager>()->UpdateTracker("TILES");
-		CEO::Instance().GetManager<AchievementManager>()->UpdateTracker("TILES");
-		CEO::Instance().GetManager<AchievementManager>()->UpdateTracker("TILES");
-		CEO::Instance().GetManager<AchievementManager>()->UpdateTracker("TILES");
-		CEO::Instance().GetManager<AchievementManager>()->UpdateTracker("TILES");
-		CEO::Instance().GetManager<AchievementManager>()->UpdateTracker("ITEM");
-		CEO::Instance().GetManager<AchievementManager>()->UpdateTracker("WIN");
-		CEO::Instance().GetManager<AchievementManager>()->UpdateTracker("WIN");
+		auto* am = CEO::Instance().GetManager<AchievementManager>();
+		for (int i = 0; i < 45; ++i) am->UpdateTracker("ENEMY");
+		for (int i = 0; i < 60; ++i) am->UpdateTracker("MEDIUM_ENEMY");
+		for (int i = 0; i < 30; ++i) am->UpdateTracker("TILES");
+		for (int i = 0; i < 3; ++i) am->UpdateTracker("ITEM");
+		for (int i = 0; i < 4; ++i) am->UpdateTracker("WIN");
 		SceneManager::QueueSceneAction("Achievement", SceneManager::CHANGE);
 	}
 	#ifdef PLATFORM_WINDOWS

@@ -82,6 +82,7 @@ bool AchievementManager::LoadAchievementData() {
 		
 		std::string unlockType{ t["unlockType"].GetString() };
 		if (unlockType == "ENEMY") achievement.unlocktype = UnlockType::ENEMY;
+		else if (unlockType == "MEDIUM_ENEMY") achievement.unlocktype = UnlockType::MEDIUM_ENEMY;
 		else if (unlockType == "TILES") achievement.unlocktype = UnlockType::TILE;
 		else if (unlockType == "ITEM") achievement.unlocktype = UnlockType::ITEM;
 		else if (unlockType == "LOSE") achievement.unlocktype = UnlockType::LOSE;
@@ -190,6 +191,7 @@ void AchievementManager::UpdateTracker(std::string unlockType)
 	LOGI("%s", unlockType.c_str());
 	UnlockType uType{};
 	if (unlockType == "ENEMY") uType = UnlockType::ENEMY;
+	else if (unlockType == "MEDIUM_ENEMY") uType = UnlockType::MEDIUM_ENEMY;
 	else if (unlockType == "TILES") uType = UnlockType::TILE;
 	else if (unlockType == "ITEM") uType = UnlockType::ITEM;
 	else if (unlockType == "LOSE") uType = UnlockType::LOSE;
@@ -199,6 +201,11 @@ void AchievementManager::UpdateTracker(std::string unlockType)
 	unlockTracker[uType]++;
 
 	CheckAchievements(uType);
+
+	if (uType == UnlockType::WIN || uType == UnlockType::LOSE)
+	{
+		SaveUnlockData();
+	}
 }
 
 void AchievementManager::CheckAchievements(UnlockType unlockType)
@@ -272,16 +279,22 @@ void AchievementManager::CheckAchievements(UnlockType unlockType)
 	if (unlockAchievement)
 	{
 		popUpQueue.push(newAchievement);
-		if ((popUpQueue.size() + unlockedAchievements.size()) == 8 && unlockType == UnlockType::WIN) UpdateTracker("ENDGAME");
 		LOGI("%s", newAchievement.achievementName.c_str());
-		//SaveUnlockData();
+	}
+
+	if (unlockType != UnlockType::ENDGAME && !allAchievements.empty() &&
+		(popUpQueue.size() + unlockedAchievements.size()) == (allAchievements.size() - 1))
+	{
+		UpdateTracker("ENDGAME");
 	}
 }
 
 void AchievementManager::LoadUnlockData()
 {
+	unlockedAchievements.clear();
+	lockedAchievements.clear();
 	std::stringstream achievementNames = CEO::Instance().GetManager<FileManager>()->ReadFile(achievementSavePath, true);
-	std::vector <std::string> achNames;
+	std::vector<std::string> achNames;
 	if (achievementNames.rdbuf()->in_avail() == 0)
 	{
 		std::stringstream newFile;
@@ -296,10 +309,48 @@ void AchievementManager::LoadUnlockData()
 	}
 	else
 	{
-		std::string token;
-		while (std::getline(achievementNames, token, ','))
+		std::string unlockedLine;
+		std::getline(achievementNames, unlockedLine);
+		if (!unlockedLine.empty() && unlockedLine.back() == '\r') unlockedLine.pop_back();
+
+		if (!unlockedLine.empty())
 		{
-			achNames.push_back(token);
+			std::stringstream lineStream(unlockedLine);
+			std::string token;
+			while (std::getline(lineStream, token, ','))
+			{
+				if (!token.empty()) achNames.push_back(token);
+			}
+		}
+
+		std::string trackerLine;
+		if (std::getline(achievementNames, trackerLine))
+		{
+			if (!trackerLine.empty() && trackerLine.back() == '\r') trackerLine.pop_back();
+			const std::string prefix = "TRACKERS:";
+			if (trackerLine.rfind(prefix, 0) == 0)
+			{
+				std::stringstream trackerStream(trackerLine.substr(prefix.size()));
+				std::string pair;
+				while (std::getline(trackerStream, pair, ','))
+				{
+					size_t eq = pair.find('=');
+					if (eq == std::string::npos) continue;
+					std::string key = pair.substr(0, eq);
+					int val = 0;
+					try { val = std::stoi(pair.substr(eq + 1)); }
+					catch (...) { continue; }
+
+					if (key == "ENEMY") unlockTracker[UnlockType::ENEMY] = val;
+					else if (key == "MEDIUM_ENEMY") unlockTracker[UnlockType::MEDIUM_ENEMY] = val;
+					else if (key == "TILES") unlockTracker[UnlockType::TILE] = val;
+					else if (key == "ITEM") unlockTracker[UnlockType::ITEM] = val;
+					else if (key == "LOSE") unlockTracker[UnlockType::LOSE] = val;
+					else if (key == "WIN") unlockTracker[UnlockType::WIN] = val;
+					else if (key == "ENDGAME") unlockTracker[UnlockType::ENDGAME] = val;
+				}
+				rollbackTracker = unlockTracker;
+			}
 		}
 
 		for (int i = 0; i < allAchievements.size(); i++)
@@ -350,8 +401,13 @@ void AchievementManager::UnlockAchievement(Achievement newAchievement)
 void AchievementManager::ResetData()
 {
 	unlockedAchievements.clear();
+	lockedAchievements.clear();
 	for (auto& [key, val] : unlockTracker)
 		val = 0;
+	for (auto& [key, val] : rollbackTracker)
+		val = 0;
+	std::queue<Achievement> empty;
+	std::swap(popUpQueue, empty);
 	shown = false;
 	showEndCutscene = false;
 	firstPlay = true;
@@ -397,6 +453,15 @@ bool AchievementManager::IsEnemyPrefabUnlocked(const std::string& prefabName) co
 	return false;
 }
 
+bool AchievementManager::IsEnemyOfType(const std::string& prefabName, EnemyType type) const {
+	auto it = enemyData.find(type);
+	if (it == enemyData.end()) return false;
+	for (const auto& prefab : it->second) {
+		if (prefab == prefabName) return true;
+	}
+	return false;
+}
+
 std::vector<EnemyType> AchievementManager::GetUnlockedEnemyTypes() const {
 	std::vector<EnemyType> unlockedEnemyTypes{ EnemyType::SMALL };
 
@@ -419,12 +484,21 @@ void AchievementManager::SaveUnlockData()
 		if (i > 0) achievementNames << ",";
 		achievementNames << unlockedAchievements[i].achievementName;
 	}
+	achievementNames << "\nTRACKERS:"
+		<< "ENEMY=" << unlockTracker[UnlockType::ENEMY]
+		<< ",MEDIUM_ENEMY=" << unlockTracker[UnlockType::MEDIUM_ENEMY]
+		<< ",TILES=" << unlockTracker[UnlockType::TILE]
+		<< ",ITEM=" << unlockTracker[UnlockType::ITEM]
+		<< ",LOSE=" << unlockTracker[UnlockType::LOSE]
+		<< ",WIN=" << unlockTracker[UnlockType::WIN]
+		<< ",ENDGAME=" << unlockTracker[UnlockType::ENDGAME];
 	CEO::Instance().GetManager<FileManager>()->WriteFile(achievementSavePath, achievementNames);
 }
 
 void AchievementManager::SaveTracker()
 {
 	rollbackTracker[UnlockType::ENEMY] = unlockTracker[UnlockType::ENEMY];
+	rollbackTracker[UnlockType::MEDIUM_ENEMY] = unlockTracker[UnlockType::MEDIUM_ENEMY];
 	rollbackTracker[UnlockType::TILE] = unlockTracker[UnlockType::TILE];
 	rollbackTracker[UnlockType::ITEM] = unlockTracker[UnlockType::ITEM];
 }
@@ -432,6 +506,7 @@ void AchievementManager::SaveTracker()
 void AchievementManager::RollbackTracker()
 {
 	unlockTracker[UnlockType::ENEMY] = rollbackTracker[UnlockType::ENEMY];
+	unlockTracker[UnlockType::MEDIUM_ENEMY] = rollbackTracker[UnlockType::MEDIUM_ENEMY];
 	unlockTracker[UnlockType::TILE] = rollbackTracker[UnlockType::TILE];
 	unlockTracker[UnlockType::ITEM] = rollbackTracker[UnlockType::ITEM];
 	std::queue<Achievement> empty;

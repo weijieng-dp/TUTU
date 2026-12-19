@@ -194,7 +194,12 @@ void EnemyCollisionScript::OnDeath()
 	std::string sound = "SFX\\Enemy\\" + enemyName + "\\" + enemyName + "Death" + rand + ".wav";
 	CEO::Instance().GetManager<ResourceManager>()->GetAudio(sound).Play(volume, 1, mapValue);
 
-	CEO::Get<AchievementManager>()->UpdateTracker("ENEMY");
+	auto* am = CEO::Get<AchievementManager>();
+	am->UpdateTracker("ENEMY");
+	if (am->IsEnemyOfType(enemyName, EnemyType::MEDIUM))
+	{
+		am->UpdateTracker("MEDIUM_ENEMY");
+	}
 	GetComponent<ActiveComponent>(*CEO::Get<Registry>())->isActiveSelf = false;
 	CEO::Get<MapManager>()->SetEnemiesKilled(1);
 } 
