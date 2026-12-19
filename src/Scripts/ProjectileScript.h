@@ -45,7 +45,7 @@ public:
 
     void ReturnToPool(Registry&);
 	void SpawnSplit(Registry& r, Registry::Entity lastHitEntity=0);
-    void ProjectileInteractions(Registry*, Collider const&);
+    void ProjectileInteractions(Registry*, Collider const&, bool allowSplit = true);
 
     // pool that spawns particle on projectile destroyed
     GameObject particlePool{};
