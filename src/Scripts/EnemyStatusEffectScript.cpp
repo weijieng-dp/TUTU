@@ -1,5 +1,7 @@
 #include "EnemyStatusEffectScript.h"
 #include "GameobjectPoolScript.h"
+#include <algorithm>
+#include <cmath>
 void EnemyStatusEffectScript::OnStart(Registry & r)
 {
 	enemyComp = this->GetComponent<EnemyComponent>(r);
@@ -27,12 +29,12 @@ void EnemyStatusEffectScript::OnStart(Registry & r)
 	objPool.GetComponent<GameobjectPoolScript>()->AddPrefab(freezeParticle.GetPrefabName());
 
 	// Looping emitters that stay on the enemy while each status is active
-	poisonParticle = SpawnStatusEmitter(r, poisonParticle, poisonColor);
-	slowParticle = SpawnStatusEmitter(r, slowParticle, slowColor);
-	freezeAuraParticle = SpawnStatusEmitter(r, freezeAuraParticle, freezeColor);
+	poisonParticle = SpawnStatusEmitter(poisonParticle, poisonColor);
+	slowParticle = SpawnStatusEmitter(slowParticle, slowColor);
+	freezeAuraParticle = SpawnStatusEmitter(freezeAuraParticle, freezeColor);
 };
 
-GameObject EnemyStatusEffectScript::SpawnStatusEmitter(Registry& r, GameObject prefab, Color const& color)
+GameObject EnemyStatusEffectScript::SpawnStatusEmitter(GameObject prefab, Color const& color)
 {
 	GameObject emitter = prefab.Instantiate();
 	if (!emitter.GetEntityID())
@@ -40,8 +42,6 @@ GameObject EnemyStatusEffectScript::SpawnStatusEmitter(Registry& r, GameObject p
 	emitter.SetParent(entity);
 
 	if (ParticleEmitterComponent* pe = emitter.GetComponent<ParticleEmitterComponent>()) {
-		// Set emitter radius to half the enemy width
-		pe->radius = r.GetComponent<TransformComponent>(entity)->scale.x * 0.5f;
 		// Match the flash color, keeping the prefab's alpha fade
 		pe->startColor = Color{ color.r, color.g, color.b, pe->startColor.a };
 		pe->endColor = Color{ color.r, color.g, color.b, pe->endColor.a };
@@ -58,11 +58,52 @@ void EnemyStatusEffectScript::SetEmitterEnabled(GameObject& emitter, bool enable
 		pe->enabled = enabled;
 }
 
-void EnemyStatusEffectScript::UpdateStatusVisuals(bool poisonApplied, bool slowApplied, bool freezeApplied)
+EnemyStatusEffectScript::BodyArea EnemyStatusEffectScript::GetBodyArea(Registry& r)
+{
+	BodyArea body{};
+	auto considerSprite = [&](EntityRegistry::Entity e) {
+		TransformComponent* tc = r.GetComponent<TransformComponent>(e);
+		if (!tc || !r.GetComponent<SpriteRendererComponent>(e) || !r.GetComponent<AnimatorComponent>(e))
+			return;
+		Mat3 const& world = tc->transform;
+		float const width = std::hypot(world.m[0], world.m[1]);
+		float const height = std::hypot(world.m[3], world.m[4]);
+		float const radius = std::min(width, height) * 0.5f;
+		if (body.radius > 0.f && radius >= body.radius)
+			return;
+		body.radius = radius;
+		body.center = Vec2{ world.m[6], world.m[7] - height * 0.5f + radius };
+	};
+
+	considerSprite(entity);
+	for (GameObject& child : GameObject{ entity }.GetChildrenWithComponent<AnimatorComponent>())
+		considerSprite(child.GetEntityID());
+	return body;
+}
+
+void EnemyStatusEffectScript::FitEmitterToBody(GameObject& emitter, BodyArea const& body)
+{
+	if (!emitter.GetEntityID() || body.radius <= 0.f)
+		return;
+	if (ParticleEmitterComponent* pe = emitter.GetComponent<ParticleEmitterComponent>()) {
+		pe->useLocalPosition = false;
+		pe->emitterPosition = body.center;
+		pe->radius = body.radius;
+	}
+}
+
+void EnemyStatusEffectScript::UpdateStatusVisuals(Registry& r, bool poisonApplied, bool slowApplied, bool freezeApplied)
 {
 	bool const poisonActive = poison.duration > 0.f;
 	bool const slowActive = slow.duration > 0.f;
 	bool const freezeActive = freeze.duration > 0.f;
+
+	if (poisonActive || slowActive || freezeActive) {
+		BodyArea const body = GetBodyArea(r);
+		FitEmitterToBody(poisonParticle, body);
+		FitEmitterToBody(slowParticle, body);
+		FitEmitterToBody(freezeAuraParticle, body);
+	}
 
 	// Every active status shows its own particles
 	SetEmitterEnabled(poisonParticle, poisonActive);
@@ -140,7 +181,7 @@ void EnemyStatusEffectScript::OnUpdate(Registry &r, float dt, bool)
 				hp->currHealth = newHp;
 				GameObject particle = objPool.GetComponent<GameobjectPoolScript>()->GetGameobject(freezeParticle.GetPrefabName());
 				particle.SetActive(true);
-				particle.GetComponent<TransformComponent>()->translate = r.GetComponent<TransformComponent>(entity)->translate;
+				FitEmitterToBody(particle, GetBodyArea(r));
 				particle.GetComponent<ParticleEmitterComponent>()->enabled = true;
 			}
 		}
@@ -161,7 +202,7 @@ void EnemyStatusEffectScript::OnUpdate(Registry &r, float dt, bool)
 		}
 	}
 
-	UpdateStatusVisuals(poisonApplied, slowApplied, freezeApplied);
+	UpdateStatusVisuals(r, poisonApplied, slowApplied, freezeApplied);
 };
 
 void EnemyStatusEffectScript::OnFixedUpdate(Registry&, float, bool)

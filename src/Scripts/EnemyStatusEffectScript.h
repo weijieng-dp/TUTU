@@ -31,19 +31,42 @@ private:
 
     /*!
      * \brief
-     *   Creates a looping status emitter, parents it to this enemy, sizes it
-     *   to the enemy and tints it with the status color.
+     *   Creates a looping status emitter, parents it to this enemy and tints
+     *   it with the status color.
      */
-    GameObject SpawnStatusEmitter(Registry& registry, GameObject prefab, Color const& color);
+    GameObject SpawnStatusEmitter(GameObject prefab, Color const& color);
 
     /*!
      * \brief
      *   Drives the flash color and the per-status emitters from the active
      *   status effects. Freeze outranks poison, which outranks slow.
      */
-    void UpdateStatusVisuals(bool poisonApplied, bool slowApplied, bool freezeApplied);
+    void UpdateStatusVisuals(Registry& registry, bool poisonApplied, bool slowApplied, bool freezeApplied);
 
     static void SetEmitterEnabled(GameObject& emitter, bool enabled);
+
+    /*!
+     * \brief
+     *   World-space circle covering the enemy's visible body.
+     */
+    struct BodyArea {
+        Vec2 center{ 0.f, 0.f };
+        float radius{ 0.f };
+    };
+
+    /*!
+     * \brief
+     *   Measures the body from its smallest animated sprite, since larger ones
+     *   are attack frames with extra room for the swing. The circle sits on the
+     *   sprite's bottom edge because tall frames are empty above the body.
+     */
+    BodyArea GetBodyArea(Registry& registry);
+
+    /*!
+     * \brief
+     *   Moves and sizes an emitter's spawn circle to cover the body.
+     */
+    static void FitEmitterToBody(GameObject& emitter, BodyArea const& body);
 public:
     void BindFrom() {
         GetComponent<EnemyStatusEffectScript>(*CEO::Get<Registry>())->entity = entity;
