@@ -170,6 +170,13 @@ public:
     */
     float mobileOffsetScale = 0.5f;
 
+    float damageShakeDuration = 0.25f;
+    float damageShakeAmplitude = 28.f;
+    float damageShakeFrequency = 35.f;
+    float damageOverlayMaxAlpha = 0.22f;
+    float damageOverlayFadeInRatio = 0.2f;
+    Color damageOverlayColor{ 0.85f, 0.08f, 0.08f, 1.f };
+
     /*!
     * \brief
     *    Entity ID of the current tile/level the player is in.
@@ -356,6 +363,9 @@ public:
     */
     void OnPlayerDoorExit(Registry& registry, EntityRegistry::Entity doorColliderEntity);
 
+    void TriggerShake(float amplitude, float duration, float frequency = -1.f);
+    void TriggerDamageShake();
+
     REFLECTABLE_PROPERTIES;
 
 private:
@@ -484,6 +494,20 @@ private:
     Vec2 ClampToTileBounds(Vec2 position, Vec2 viewportHalf, Vec2 minBounds, Vec2 maxBounds,
         bool hasBlockedSquare, Vec2 blockedMin, Vec2 blockedMax) const;
 
+    void UpdateShake(float dt);
+    void EnsureDamageOverlay(Registry& registry);
+    void UpdateDamageOverlay(Registry& registry);
+
+    float shakeDuration = 0.f;
+    float shakeTimer = 0.f;
+    float shakeAmplitude = 0.f;
+    float shakeFrequency = 35.f;
+    float shakePhaseX = 0.f;
+    float shakePhaseY = 0.f;
+    Vec2 shakeOffset{};
+    bool damageOverlayActive = false;
+    EntityRegistry::Entity damageOverlayEntity = 0;
+
 };
 REFL_AUTO(
     type(CameraControllerScript),
@@ -494,6 +518,12 @@ REFL_AUTO(
     field(useDeadZone),
     field(deadZoneRadius),
     field(mobileOffsetScale),
+    field(damageShakeDuration),
+    field(damageShakeAmplitude),
+    field(damageShakeFrequency),
+    field(damageOverlayMaxAlpha),
+    field(damageOverlayFadeInRatio),
+    field(damageOverlayColor),
     field(cameraPos),
     field(player)
 )

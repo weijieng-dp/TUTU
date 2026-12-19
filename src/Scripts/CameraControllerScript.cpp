@@ -12,10 +12,14 @@ Copyright (C) 2026 DigiPen Institute of Technology. All rights reserved.
 
 *//*______________________________________________________________________*/
 #include "CameraControllerScript.h"
+#include "../CoreLib/EventsDispatcher.h"
 #include "../CoreLib/InputManager.h"
+#include "../CoreLib/LayerManager.h"
+#include "../CoreLib/ResourceManager.h"
 #include "../CoreLib/ScreenManager.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <limits>
 
 
@@ -35,6 +39,16 @@ void CameraControllerScript::OnStart(Registry& r)
 	currentTileParent = 0;
 	isTransitioning = false;
 	hasInitializedTracking = false;
+	shakeDuration = 0.f;
+	shakeTimer = 0.f;
+	shakeAmplitude = 0.f;
+	shakeFrequency = damageShakeFrequency;
+	shakePhaseX = 0.f;
+	shakePhaseY = 0.f;
+	shakeOffset = {};
+	damageOverlayActive = false;
+	damageOverlayEntity = 0;
+	EnsureDamageOverlay(r);
 }
 
 void CameraControllerScript::OnUpdate(Registry& r, float dt, bool)
@@ -72,6 +86,10 @@ void CameraControllerScript::OnUpdate(Registry& r, float dt, bool)
 
 	// Normal frame: update camera position to follow player
 	TrackPosition(r, dt);
+	UpdateShake(dt);
+	UpdateDamageOverlay(r);
+	if (TransformComponent* camTransform = GetComponent<TransformComponent>(r))
+		camTransform->translate = cameraPos + shakeOffset;
 }
 
 
@@ -79,7 +97,154 @@ void CameraControllerScript::OnFixedUpdate(Registry& r, float dt, bool firstfram
 	(void)dt; (void)firstframe;
 	// Synchronize camera transform with computed camera position each fixed timestep
 	if (TransformComponent* camTransform = GetComponent<TransformComponent>(r))
-		camTransform->translate = cameraPos;
+		camTransform->translate = cameraPos + shakeOffset;
+}
+
+void CameraControllerScript::TriggerShake(float amplitude, float duration, float frequency)
+{
+	if (amplitude <= 0.f || duration <= 0.f)
+		return;
+
+	constexpr float twoPi = 6.28318530717958647692f;
+	float currentEffectiveAmplitude = 0.f;
+	if (shakeTimer > 0.f && shakeDuration > 0.f)
+	{
+		float progress = shakeTimer / shakeDuration;
+		currentEffectiveAmplitude = shakeAmplitude * progress * progress;
+	}
+
+	shakeAmplitude = std::max(amplitude, currentEffectiveAmplitude);
+	shakeTimer = std::max(shakeTimer, duration);
+	shakeDuration = std::max(shakeDuration, shakeTimer);
+	shakeFrequency = frequency > 0.f ? frequency : damageShakeFrequency;
+
+	float randX = static_cast<float>(std::rand()) / static_cast<float>(RAND_MAX);
+	float randY = static_cast<float>(std::rand()) / static_cast<float>(RAND_MAX);
+	shakePhaseX = randX * twoPi;
+	shakePhaseY = randY * twoPi;
+}
+
+void CameraControllerScript::TriggerDamageShake()
+{
+	damageOverlayActive = true;
+	TriggerShake(damageShakeAmplitude, damageShakeDuration, damageShakeFrequency);
+}
+
+void CameraControllerScript::EnsureDamageOverlay(Registry& registry)
+{
+	if (damageOverlayEntity &&
+		registry.HasComponent<SpriteRendererComponent>(damageOverlayEntity) &&
+		registry.HasComponent<UITransformComponent>(damageOverlayEntity))
+	{
+		return;
+	}
+
+	GameObject overlay = CreateUIGameobject(registry.CreateEntity());
+	damageOverlayEntity = overlay.GetEntityID();
+
+	if (NameComponent* name = overlay.GetComponent<NameComponent>())
+		name->name = "DamageOverlay";
+
+	if (UITransformComponent* ui = overlay.GetComponent<UITransformComponent>())
+	{
+		ui->min = Vec2(-0.5f, -0.5f);
+		ui->max = Vec2(0.5f, 0.5f);
+		ui->anchor = Vec2(0.5f, 0.5f);
+		ui->relativePos = Vec2(0.f, 0.f);
+		ui->relativePivot = Vec2(0.f, 0.f);
+		ui->size = Vec2(10000.f, 10000.f);
+	}
+
+	if (LayerComponent* layer = overlay.GetComponent<LayerComponent>())
+	{
+		layer->renderPriority = 350;
+		int transparentUILayer = CEO::Get<LayerManager>()->GetLayerIndex("Transparent UI");
+		if (transparentUILayer >= 0)
+		{
+			layer->layer = static_cast<unsigned>(transparentUILayer);
+			CEO::Get<EventsDispatcher>()->QueueEvent<Events::EntityModified>(
+				Events::EntityModified{
+					damageOverlayEntity,
+					layer->layer,
+					Events::EntityModified::MODIFICATION::MODIFY_ENTITY_LAYER
+				});
+		}
+	}
+
+	overlay.AddComponent<SpriteRendererComponent>();
+	if (SpriteRendererComponent* sprite = overlay.GetComponent<SpriteRendererComponent>())
+	{
+		sprite->texture = &CEO::Instance().GetManager<ResourceManager>()->GetTexture("white_square.png");
+		sprite->color = Color{ damageOverlayColor.r, damageOverlayColor.g, damageOverlayColor.b, 0.f };
+		sprite->visible = false;
+		sprite->isEmissive = false;
+	}
+}
+
+void CameraControllerScript::UpdateDamageOverlay(Registry& registry)
+{
+	if (!damageOverlayActive || shakeTimer <= 0.f || shakeDuration <= 0.f)
+	{
+		damageOverlayActive = false;
+		if (damageOverlayEntity && registry.HasComponent<SpriteRendererComponent>(damageOverlayEntity))
+		{
+			SpriteRendererComponent* sprite = registry.GetComponent<SpriteRendererComponent>(damageOverlayEntity);
+			sprite->color.a = 0.f;
+			sprite->visible = false;
+		}
+		return;
+	}
+
+	EnsureDamageOverlay(registry);
+	SpriteRendererComponent* sprite = registry.GetComponent<SpriteRendererComponent>(damageOverlayEntity);
+	if (!sprite)
+		return;
+
+	float progress = std::clamp((shakeDuration - shakeTimer) / shakeDuration, 0.f, 1.f);
+	float fadeInRatio = std::clamp(damageOverlayFadeInRatio, 0.01f, 0.99f);
+	float normalized = (progress < fadeInRatio)
+		? (progress / fadeInRatio)
+		: ((1.f - progress) / (1.f - fadeInRatio));
+	normalized = std::clamp(normalized, 0.f, 1.f);
+
+	float smooth = normalized * normalized * (3.f - 2.f * normalized);
+	float alpha = std::clamp(damageOverlayMaxAlpha, 0.f, 1.f) * smooth;
+
+	sprite->color = Color{ damageOverlayColor.r, damageOverlayColor.g, damageOverlayColor.b, alpha };
+	sprite->visible = alpha > 0.001f;
+}
+
+void CameraControllerScript::UpdateShake(float dt)
+{
+	if (shakeTimer <= 0.f || shakeDuration <= 0.f || shakeAmplitude <= 0.f)
+	{
+		shakeTimer = 0.f;
+		shakeDuration = 0.f;
+		shakeAmplitude = 0.f;
+		shakeOffset = {};
+		return;
+	}
+
+	shakeTimer = std::max(0.f, shakeTimer - dt);
+	if (shakeTimer <= 0.f)
+	{
+		shakeDuration = 0.f;
+		shakeAmplitude = 0.f;
+		shakeOffset = {};
+		return;
+	}
+
+	constexpr float twoPi = 6.28318530717958647692f;
+	float remainingRatio = std::clamp(shakeTimer / shakeDuration, 0.f, 1.f);
+	float decay = remainingRatio * remainingRatio;
+	float elapsed = shakeDuration - shakeTimer;
+	float angular = twoPi * shakeFrequency * elapsed;
+
+	float waveX = 0.7f * std::sin(angular + shakePhaseX) + 0.3f * std::cos(angular * 1.73f + shakePhaseY);
+	float waveY = 0.7f * std::sin(angular * 1.37f + shakePhaseY) + 0.3f * std::cos(angular * 2.11f + shakePhaseX);
+	float magnitude = shakeAmplitude * decay;
+
+	shakeOffset = Vec2(waveX * magnitude, waveY * magnitude);
 }
 
 EntityRegistry::Entity CameraControllerScript::FindPlayer(Registry& registry)
@@ -469,8 +634,7 @@ void CameraControllerScript::TrackPosition(Registry& r, float dt)
 
 	Vec2 targetPosition = playerPos;
 	Vec2 offset{};
-	TransformComponent* camTransform = GetComponent<TransformComponent>(r);
-	Vec2 cameraCenter = camTransform ? camTransform->translate : cameraPos;
+	Vec2 cameraCenter = cameraPos;
 	Vec2 viewportHalf = camera->viewportSize * 0.5f;
 
 // Platform-specific input handling: PC uses cursor, mobile uses joystick
