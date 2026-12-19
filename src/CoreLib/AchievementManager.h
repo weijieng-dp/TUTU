@@ -164,6 +164,8 @@ public:
 
 	std::vector<EnemyType> GetUnlockedEnemyTypes() const;
 
+	std::vector<std::string> GetUnlockedEnemyPrefabs() const;
+
 	std::queue<Achievement> popUpQueue;			// Achievement popup queue
 
 	bool showEndCutscene{ false };				// Whether to show ending cutscene
