@@ -198,11 +198,11 @@ double FreezeEffect::UpdateCallback(float dt, double hp) {
 void FreezeStat::Recalculate() {
 	if (strength >= 2) {             // Blue + Blue Strawberry held -> evolved tier
 		effect.duration = 3.f;
-		effect.effectiveness = 15.f;  // 15 dmg every 3 hits
+		effect.effectiveness = 10.f;  // 10 dmg every 3 hits
 	}
 	else if (strength > 0) {         // Blue Daifuku only
 		effect.duration = 3.f;
-		effect.effectiveness = 10.f;  // 10 dmg every 3 hits
+		effect.effectiveness = 6.f;   // 6 dmg every 3 hits
 	}
 	else {
 		effect.duration = 0;

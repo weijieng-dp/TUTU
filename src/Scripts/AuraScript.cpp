@@ -11,6 +11,7 @@
 #include "HealthScript.h"
 #include "ProjectileScript.h"
 #include "../CoreLib/StatsManager.h"
+#include <algorithm>
 
 void AuraScript::OnStart(Registry& )
 {
@@ -30,9 +31,10 @@ void AuraScript::OnTriggerEnter(Collider const& other) {
 	ProjectileScript* projectile = parentProjectile.GetComponent<ProjectileScript>();
 	if (registry->HasComponent<HealthScript>(other.entity))
 	{
-		registry->GetComponent<HealthScript>(other.entity)->TakeDamage(projectile->damage);
+		int auraDamage = std::max(1, projectile->damage / 2);
+		registry->GetComponent<HealthScript>(other.entity)->TakeDamage(auraDamage);
 	}
 	if (CEO::Get<StatsManager>()->auraBuff.GetNetValue()) {
-		projectile->ProjectileInteractions(registry, other);
+		projectile->ProjectileInteractions(registry, other, false);
 	}
 }

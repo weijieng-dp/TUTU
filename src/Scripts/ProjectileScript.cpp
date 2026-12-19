@@ -223,7 +223,7 @@ void ProjectileScript::OnTriggerExit(const Collider&) {
 	lastHit = 0;
 }
 
-void ProjectileScript::ProjectileInteractions(Registry* registry, Collider const& other) {
+void ProjectileScript::ProjectileInteractions(Registry* registry, Collider const& other, bool allowSplit) {
 	StatsManager* stats = CEO::Get<StatsManager>();
 	//--------------------
 	// Enemy interactions
@@ -258,7 +258,7 @@ void ProjectileScript::ProjectileInteractions(Registry* registry, Collider const
 		}
 	}
 
-	if (canSpawnSplit) {
+	if (allowSplit && canSpawnSplit) {
 		if (registry->HasComponent<EnemyComponent>(other.entity)) {
 			SpawnSplit(*registry, other.entity);
 		}
@@ -313,6 +313,9 @@ void ProjectileScript::SpawnSplit(Registry& r, Registry::Entity lastHitEntity) {
 					rotation);
 				proj->canSpawnSplit = false;
 				proj->lastHit = lastHitEntity;
+				if (proj->auraChild.IsValid()) {
+					proj->auraChild.GetComponent<ActiveComponent>()->isActiveSelf = false;
+				}
 			}
 		}
 	}
