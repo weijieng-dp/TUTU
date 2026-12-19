@@ -34,6 +34,19 @@ public:
 
 	/*!
 	* \brief
+	*    Parent UI GameObject containing all scrolling credits text and image
+	*    children. Its UITransformComponent relativePos.y moves upward each frame.
+	*/
+	GameObject scrollParent;
+
+	/*!
+	* \brief
+	*    Upward scroll speed in UI pixel units per second.
+	*/
+	float scrollSpeed = 80.0f;
+
+	/*!
+	* \brief
 	*    Resets runtime exit state when the Credits scene starts.
 	* \param[in] registry - The ECS registry.
 	*/
@@ -65,5 +78,7 @@ private:
 
 REFL_AUTO(
 	type(CreditsScript),
-	field(fadeGameObject)
+	field(fadeGameObject),
+	field(scrollParent),
+	field(scrollSpeed)
 )

@@ -15,8 +15,16 @@ void CreditsScript::OnStart(Registry&)
 	hasTriggeredExit = false;
 }
 
-void CreditsScript::OnUpdate(Registry&, float, bool)
+void CreditsScript::OnUpdate(Registry&, float dt, bool)
 {
+	if (scrollParent.IsValid())
+	{
+		if (UITransformComponent* ui = scrollParent.GetComponent<UITransformComponent>())
+		{
+			ui->relativePos.y += scrollSpeed * dt;
+		}
+	}
+
 	if (hasTriggeredExit || !fadeGameObject.IsValid())
 		return;
 

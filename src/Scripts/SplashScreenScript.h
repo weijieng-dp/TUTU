@@ -38,14 +38,14 @@ public:
 	* \brief
 	*    Time in seconds to display the logo after the initial fade-in completes.
 	*/
-	float holdDuration = 2.0f;
+	float holdDuration = 1.0f;
 
 	/*!
 	* \brief
 	*    When true, player click/tap or key/gamepad press skips the remaining hold
 	*    time and begins fading out immediately.
 	*/
-	bool allowSkip = true;
+	bool allowSkip = false;
 
 	/*!
 	* \brief
