@@ -88,7 +88,6 @@ struct PlaceTileResponse {
 struct WaveInfo {
 	std::vector<std::string> enemiesPrefab;				// the prefab name of the enemies for this waave info
 	std::vector<float> enemiesWeight;					// the spawn weightage of the enemies
-	std::discrete_distribution<> enemyDistribution;		// the enemy distribution built with enemiesWeight (built during loading)
 	int totalEnemies{};									// the total number of enemies in this wave
 	int maxSpawnAmount{};								// max amount of enemies that can be alive at a time
 	float spawnDelay{};									// spawning delay

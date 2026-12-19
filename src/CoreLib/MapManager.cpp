@@ -139,8 +139,6 @@ bool MapManager::LoadWaveData() {
 		wi.spawnDelay = w["spawnDelay"].GetFloat();
 		wi.waveDelay = w["waveDelay"].GetFloat();
 
-		wi.enemyDistribution = std::discrete_distribution<>(wi.enemiesWeight.begin(), wi.enemiesWeight.end());
-
 		waves.push_back(wi);
 	}
 	return true;

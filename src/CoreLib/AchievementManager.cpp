@@ -385,13 +385,14 @@ EnemyType AchievementManager::GetEnemyTypeFromString(const std::string& typeStr)
 }
 
 bool AchievementManager::IsEnemyPrefabUnlocked(const std::string& prefabName) const {
-	// check small enemy type (always unlocked)
-	for (const auto& prefab : enemyData.at(EnemyType::SMALL)) if (prefab == prefabName) return true;
-	
-	const auto& unlockedEnemyTypes{ GetUnlockedEnemyTypes()};
+	const auto unlockedEnemyTypes{ GetUnlockedEnemyTypes() };
 
 	for (const auto& enemyType : unlockedEnemyTypes) {
-		for (const auto& prefab : enemyData.at(enemyType)) if (prefab == prefabName) return true;
+		const auto it{ enemyData.find(enemyType) };
+		if (it == enemyData.end()) continue;
+		for (const auto& prefab : it->second) {
+			if (prefab == prefabName) return true;
+		}
 	}
 
 	return false;
@@ -409,6 +410,23 @@ std::vector<EnemyType> AchievementManager::GetUnlockedEnemyTypes() const {
 	}
 
 	return unlockedEnemyTypes;
+}
+
+std::vector<std::string> AchievementManager::GetUnlockedEnemyPrefabs() const {
+	std::vector<std::string> unlockedPrefabs;
+	const auto unlockedEnemyTypes{ GetUnlockedEnemyTypes() };
+
+	for (const auto& enemyType : unlockedEnemyTypes) {
+		const auto it{ enemyData.find(enemyType) };
+		if (it == enemyData.end()) continue;
+		for (const auto& prefab : it->second) {
+			if (std::find(unlockedPrefabs.begin(), unlockedPrefabs.end(), prefab) == unlockedPrefabs.end()) {
+				unlockedPrefabs.push_back(prefab);
+			}
+		}
+	}
+
+	return unlockedPrefabs;
 }
 
 void AchievementManager::SaveUnlockData()
