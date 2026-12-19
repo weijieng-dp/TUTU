@@ -501,12 +501,14 @@ private:
 	ItemTier GenerateItemTier(GimmickType gimmick, const TileData& tile, EnemyType enemy);
 
 	/*!
-	* \brief Randomly generates which prefab to use.
+	* \brief Randomly generates which prefab to use for a tile archetype,
+	*	avoiding repeating the prefab used by the most recently placed instance
+	*	of the same archetype when multiple prefabs exist.
 	* \param[in, out] rng	- The random engine to use for randomising.
-	* \param[in] weight		- Weight of first choice (will change in future to accomdate more prefab options)
+	* \param[in] tileData	- The tile archetype to select a prefab for.
 	* \return The generated prefab index
 	*/
-	int GeneratePrefab(std::mt19937& rng, float weight = 0.5f);
+	int GeneratePrefab(std::mt19937& rng, const TileData& tileData);
 	/*!
 	* \brief Simple helper function to check if a grid [x][y] is within bounds
 	* \param[in] x - The grid's x value to check
