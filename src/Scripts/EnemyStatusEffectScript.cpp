@@ -2,6 +2,19 @@
 #include "GameobjectPoolScript.h"
 #include <algorithm>
 #include <cmath>
+
+namespace {
+	// Body radius the particle prefabs are tuned for (Girl and Guy)
+	constexpr float REFERENCE_BODY_RADIUS = 160.f;
+
+	// Particle multiplier by spawn area. Smaller bodies keep the prefab count.
+	float ParticleCountScale(float radius)
+	{
+		float const ratio = std::max(radius / REFERENCE_BODY_RADIUS, 1.f);
+		return ratio * ratio;
+	}
+}
+
 void EnemyStatusEffectScript::OnStart(Registry & r)
 {
 	enemyComp = this->GetComponent<EnemyComponent>(r);
@@ -88,6 +101,14 @@ void EnemyStatusEffectScript::FitEmitterToBody(GameObject& emitter, BodyArea con
 	if (ParticleEmitterComponent* pe = emitter.GetComponent<ParticleEmitterComponent>()) {
 		pe->useLocalPosition = false;
 		pe->emitterPosition = body.center;
+		if (pe->radius == body.radius)
+			return;
+		// Pooled emitters may still be scaled for their last enemy, so scale
+		// relative to the radius they were last fitted to. Prefab radii are
+		// below the reference, which makes their starting scale 1.
+		float const rescale = ParticleCountScale(body.radius) / ParticleCountScale(pe->radius);
+		pe->maxParticles = static_cast<uint32_t>(std::lround(pe->maxParticles * rescale));
+		pe->emissionRateRange = pe->emissionRateRange * rescale;
 		pe->radius = body.radius;
 	}
 }

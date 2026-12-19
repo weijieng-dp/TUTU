@@ -64,7 +64,8 @@ private:
 
     /*!
      * \brief
-     *   Moves and sizes an emitter's spawn circle to cover the body.
+     *   Moves and sizes an emitter's spawn circle to cover the body, and
+     *   scales its particle count and emission rate to keep the density.
      */
     static void FitEmitterToBody(GameObject& emitter, BodyArea const& body);
 public:
