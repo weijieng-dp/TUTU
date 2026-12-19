@@ -20,6 +20,7 @@ Copyright (C) 2026 DigiPen Institute of Technology. All rights reserved.
 #include "../CoreLib/AchievementManager.h"
 #include "../CoreLib/PersistentDataManager.h"
 #include "GameStateManagerScript.h"
+#include "FadeScript.h"
 #include <cmath>
 
 void MenuManagerScript::OnStart(Registry&)
@@ -74,15 +75,21 @@ void MenuManagerScript::OnFixedUpdate(Registry&, float, bool)
 void MenuManagerScript::AssignAllButtons()
 {
 	//Put all buttons in a vec
+	buttonList.clear();
 	buttonList.push_back(playButton);
 	buttonList.push_back(restartButton);
 	buttonList.push_back(exitButton);
+	if (creditsButton.IsValid())
+	{
+		buttonList.push_back(creditsButton);
+	}
 	buttonList.push_back(homeButton);
 	buttonList.push_back(settingsButton);
 	buttonList.push_back(helpButton);
 	//Assigns all buttons in the vec
 	for (GameObject button : buttonList)
 	{
+		if (!button.IsValid()) continue;
 		std::string buttonName = button.GetComponent<NameComponent>()->name;
 		AssignButton(button, buttonName);
 	}
@@ -95,7 +102,7 @@ void MenuManagerScript::AssignButton(GameObject button, std::string buttonName)
 	std::string hoverSprite = "";
 	std::string defaultSprite = "";
 
-	if (buttonName == "MainMenu_Play_Button" || buttonName == "MainMenu_Restart_Button" || buttonName == "MainMenu_Quit_Button")
+	if (buttonName == "MainMenu_Play_Button" || buttonName == "MainMenu_Restart_Button" || buttonName == "MainMenu_Quit_Button" || buttonName == "MainMenu_Credits_Button")
 	{
 		pressedSprite = "ui\\menus\\buttonpressed.png";
 		hoverSprite = "ui\\menus\\buttonhover_pink.png";
@@ -239,6 +246,19 @@ void MenuManagerScript::ButtonClicked(std::string pressedSprite, GameObject butt
 	{
 		isTransitioning = false;
 		SceneManager::QueueSceneAction("Confirm_Quit", SceneManager::PUSH);
+	}
+	if (buttonName == "MainMenu_Credits_Button")
+	{
+		isTransitioning = false;
+		if (fadePanel.IsValid())
+		{
+			if (FadeScript* fadeScript = fadePanel.GetComponent<FadeScript>())
+			{
+				fadeScript->sceneToTransition = "Credits";
+				fadeScript->fadeToBlack = true;
+				fadeScript->FadeToBlack();
+			}
+		}
 	}
 	CEO::Instance().GetManager<ResourceManager>()->GetAudio("SFX\\UI\\UIButtonPressed.wav", "SFX").Play();
 	//If transitioning within scene, play the book animation

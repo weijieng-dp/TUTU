@@ -16,7 +16,7 @@ Copyright (C) 2026 DigiPen Institute of Technology. All rights reserved.
 #include "../CoreLib/MapManager.h"
 #include "../CoreLib/AchievementManager.h"
 #include "../CoreLib/Camera.h"
-#include "WeightedRNG.h"
+#include "SoundVariant.h"
 
 void EnemyCollisionScript::OnStart(Registry& r) {
 	EnemyComponent* ec = GetComponent<EnemyComponent>(r);
@@ -180,21 +180,24 @@ void EnemyCollisionScript::OnDeath()
 		enemyName = enemyName.substr(0, altPos);
 	}
 
-	std::string rand = std::to_string(WeightedRNG::getRand("Collision") + 1);
 	if (enemyName == "Guy")
 	{
 		volume = volume * 0.5f;
 	}
-	if (enemyName == "Oni")
-	{
-		rand = std::to_string((std::rand() % 8) + 1);
-	}
-	
-	
-	std::string sound = "SFX\\Enemy\\" + enemyName + "\\" + enemyName + "Death" + rand + ".wav";
-	CEO::Instance().GetManager<ResourceManager>()->GetAudio(sound).Play(volume, 1, mapValue);
 
-	CEO::Get<AchievementManager>()->UpdateTracker("ENEMY");
+	const int deathVariants = enemyName == "Oni" ? 8 : 2;
+	if (auto variant = SoundVariant::TryNext(enemyName + ".Death", deathVariants))
+	{
+		std::string sound = "SFX\\Enemy\\" + enemyName + "\\" + enemyName + "Death" + std::to_string(*variant) + ".wav";
+		CEO::Instance().GetManager<ResourceManager>()->GetAudio(sound).Play(volume, 1, mapValue);
+	}
+
+	auto* am = CEO::Get<AchievementManager>();
+	am->UpdateTracker("ENEMY");
+	if (am->IsEnemyOfType(enemyName, EnemyType::MEDIUM))
+	{
+		am->UpdateTracker("MEDIUM_ENEMY");
+	}
 	GetComponent<ActiveComponent>(*CEO::Get<Registry>())->isActiveSelf = false;
 	CEO::Get<MapManager>()->SetEnemiesKilled(1);
 } 

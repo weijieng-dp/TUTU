@@ -103,7 +103,7 @@ public:
 	*    _baseValue - The initial base value of the statistic.
 	*/
 	Stat(T _baseValue) :base{ _baseValue }, netValue{ base }, floor{ std::nullopt }, ceiling{std::nullopt} {}
-	Stat(T _baseValue, T _floor, T _ceiling) :base{ _baseValue }, netValue{ base }, floor{}, ceiling{} {
+	Stat(T _baseValue, T _floor, T _ceiling) :base{ _baseValue }, netValue{ base }, floor{ _floor }, ceiling{ _ceiling } {
 		if (_floor > _ceiling) {
 			ceiling = floor = _floor;
 		}
@@ -844,7 +844,7 @@ public:
 	// Player stats
 	//--------------------------------------------------q
 	Stat<float> movementSpeed{ 1000.f , 0.f, false};
-	Stat<float> attackSpeed{ 2.0f , 1.f, false };
+	Stat<float> attackSpeed{ 2.0f , 1.f, 5.f };
 
 	//--------------------------------------------------
 	// Player projectile stats

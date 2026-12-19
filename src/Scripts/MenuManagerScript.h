@@ -32,6 +32,7 @@ public:
     GameObject playButton;
     GameObject restartButton;
     GameObject exitButton;
+    GameObject creditsButton;
     GameObject homeButton;
 	GameObject settingsButton;
 	GameObject helpButton;
@@ -169,6 +170,7 @@ REFL_AUTO(
     field(playButton),
     field(restartButton),
     field(exitButton),
+    field(creditsButton),
 	field(homeButton),
 	field(settingsButton),
     field(helpButton),

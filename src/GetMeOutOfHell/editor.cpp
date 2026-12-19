@@ -273,15 +273,45 @@ bool Editor::InitEditor(float window_width, float window_height,ComponentRegistr
     // Initializing filesystems 
     mainPath = std::filesystem::current_path();
     if (std::find(mainPath.begin(), mainPath.end(), ENGINENAME) != mainPath.end())
+    {
         while (mainPath.filename() != ENGINENAME) mainPath = mainPath.parent_path();
+    }
+    else
+    {
+        filepath probe = mainPath;
+        while (probe.has_parent_path() && probe != probe.parent_path())
+        {
+            if (std::filesystem::exists(probe / "CMakeLists.txt") && std::filesystem::exists(probe / "Assets"))
+            {
+                mainPath = probe;
+                ENGINENAME = mainPath.filename().string();
+                break;
+            }
+            probe = probe.parent_path();
+        }
+    }
 
     directory dir(mainPath);
     ProjectDirectory = mainPath;
-    std::copy_if(std::filesystem::recursive_directory_iterator(dir.path()), std::filesystem::recursive_directory_iterator(), std::back_inserter(assetPath), [](const directory& d) {
-        return d.path().filename() == "Assets";
-        });
+    for (auto it = std::filesystem::recursive_directory_iterator(dir.path()); it != std::filesystem::recursive_directory_iterator(); ++it)
+    {
+        if (it->is_directory())
+        {
+            auto dirName = it->path().filename();
+            if (dirName == ".git" || dirName == "lib" || dirName == ".claude")
+            {
+                it.disable_recursion_pending();
+                continue;
+            }
+            if (dirName == "Assets")
+            {
+                assetPath.push_back(it->path());
+                it.disable_recursion_pending();
+            }
+        }
+    }
     // Effectively taking the shortest path as the "main path"
-    mainPath = *std::min_element(assetPath.begin(), assetPath.end(), [](const filepath& p1, const filepath& p2) { return p1.compare(p2) < 0; });
+    mainPath = *std::min_element(assetPath.begin(), assetPath.end(), [](const filepath& p1, const filepath& p2) { return p1.string().size() < p2.string().size(); });
 #endif
     
     CEO::Get<EventsDispatcher>()->Subscribe<Events::SyncFile>([this](Events::SyncFile event) {UpdateAssetsFolders(event.filename, event.relativepath); });
@@ -2271,7 +2301,7 @@ void Editor::RuntimeToolbar(Registry& , ComponentRegistry&){
 
             if (ImGui::Button("Play")){
                 if (sceneName.empty()) {
-					sceneName = "Landing Page";
+					sceneName = "SplashSchool";
                     CEO::Instance().GetManager<SceneManager>()->QueueSceneAction(sceneName, SceneManager::CHANGE);
                 }
                 state = EditorState::Play;

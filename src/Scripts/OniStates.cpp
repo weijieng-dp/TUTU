@@ -12,6 +12,7 @@ Copyright (C) 2026 DigiPen Institute of Technology. All rights reserved.
 #include "../CoreLib/CEO.h"
 #include "../CoreLib/Pathfind.h"
 #include "../CoreLib/Camera.h"
+#include "SoundVariant.h"
 
 
 OniStateMachine::OniStateMachine() {
@@ -102,9 +103,10 @@ void OniAttackState::OnStart(Registry& r, EntityRegistry::Entity e) {
 
 	float mapValue = distanceInView.x / (size.x);
 	mapValue = std::clamp(mapValue, -0.7f, 0.7f);
-	std::string rand = std::to_string((std::rand() % 7) + 1);
-
-	CEO::Instance().GetManager<ResourceManager>()->GetAudio("SFX\\Enemy\\Oni\\OniAttack"+ rand +".wav").Play(volume, 1, mapValue);
+	if (auto variant = SoundVariant::TryNext("Oni.Attack", 7))
+	{
+		CEO::Instance().GetManager<ResourceManager>()->GetAudio("SFX\\Enemy\\Oni\\OniAttack" + std::to_string(*variant) + ".wav").Play(volume, 1, mapValue);
+	}
 
 }
 
@@ -138,9 +140,10 @@ void OniAttackState::OnUpdate(Registry& r, EntityRegistry::Entity e, float) {
 
 		float mapValue = distanceInView.x / (size.x);
 		mapValue = std::clamp(mapValue, -0.7f, 0.7f);
-		std::string rand = std::to_string((std::rand() % 3) + 1);
-
-		CEO::Instance().GetManager<ResourceManager>()->GetAudio("SFX\\Enemy\\Oni\\Whoosh" + rand + ".wav").Play(volume, 1, mapValue);
+		if (auto variant = SoundVariant::TryNext("Oni.Whoosh", 3))
+		{
+			CEO::Instance().GetManager<ResourceManager>()->GetAudio("SFX\\Enemy\\Oni\\Whoosh" + std::to_string(*variant) + ".wav").Play(volume, 1, mapValue);
+		}
 	}
 
 	// Activate extended hitbox when he swings

@@ -65,34 +65,13 @@
 		},
 		{
 			"ItemName": "Strawberry Daifuku",
-			"ItemDescription": "+0.5 dmg",
+			"ItemDescription": "+1 dmg",
 			"ItemIconPath": "strawberry_daifuku",
 			"ItemType": "Stats",
 			"ItemPool": [
 				"AfterCombat"
 			],
 			"ItemRarity": 1,
-			"ItemEffects": [
-				{
-					"Effect": "projectileDamage",
-					"IsMultiplicative": false,
-					"EffectValue": 0.5
-				}
-			],
-			"IsStackable": true,
-			"EvolvesInto": "",
-			"Evolution": false,
-			"ItemsToRemove": []
-		},
-		{
-			"ItemName": "Ice-cream Daifuku",
-			"ItemDescription": "+1 dmg",
-			"ItemIconPath": "ice_cream_daifuku",
-			"ItemType": "Stats",
-			"ItemPool": [
-				"AfterCombat"
-			],
-			"ItemRarity": 2,
 			"ItemEffects": [
 				{
 					"Effect": "projectileDamage",
@@ -106,8 +85,29 @@
 			"ItemsToRemove": []
 		},
 		{
+			"ItemName": "Ice-cream Daifuku",
+			"ItemDescription": "+2 dmg",
+			"ItemIconPath": "ice_cream_daifuku",
+			"ItemType": "Stats",
+			"ItemPool": [
+				"AfterCombat"
+			],
+			"ItemRarity": 2,
+			"ItemEffects": [
+				{
+					"Effect": "projectileDamage",
+					"IsMultiplicative": false,
+					"EffectValue": 2
+				}
+			],
+			"IsStackable": true,
+			"EvolvesInto": "",
+			"Evolution": false,
+			"ItemsToRemove": []
+		},
+		{
 			"ItemName": "Sakuramochi",
-			"ItemDescription": "+1.5 dmg",
+			"ItemDescription": "+3 dmg",
 			"ItemIconPath": "sakuramochi",
 			"ItemPool": [
 				"AfterCombat"
@@ -118,7 +118,7 @@
 				{
 					"Effect": "projectileDamage",
 					"IsMultiplicative": false,
-					"EffectValue": 1.5
+					"EffectValue": 3
 				}
 			],
 			"IsStackable": true,
@@ -261,7 +261,7 @@
 		},
 		{
 			"ItemName": "Golden Chopped Carrot",
-			"ItemDescription": "+1 max hp\n+0.5 dmg",
+			"ItemDescription": "+1 max hp\n+1 dmg",
 			"ItemIconPath": "golden_chopped_carrot",
 			"ItemType": "Stats",
 			"ItemPool": [
@@ -277,7 +277,7 @@
 				{
 					"Effect": "projectileDamage",
 					"IsMultiplicative": false,
-					"EffectValue": 0.5
+					"EffectValue": 1
 				}
 			],
 			"IsStackable": true,
@@ -313,7 +313,7 @@
 		},
 		{
 			"ItemName": "Golden Bushel O' Carrots",
-			"ItemDescription": "+1 max hp\n+1 AS",
+			"ItemDescription": "+1 max hp\n+0.25 AS",
 			"ItemIconPath": "golden_bushel_o_carrots",
 			"ItemType": "Stats",
 			"ItemPool": [
@@ -329,7 +329,7 @@
 				{
 					"Effect": "attackSpeed",
 					"IsMultiplicative": false,
-					"EffectValue": 1
+					"EffectValue": 0.25
 				}
 			],
 			"IsStackable": true,
@@ -339,7 +339,7 @@
 		},
 		{
 			"ItemName": "Bunny Daifuku",
-			"ItemDescription": "+0.5 AS",
+			"ItemDescription": "+0.3 AS",
 			"ItemIconPath": "bunny_daifuku",
 			"ItemType": "Stats",
 			"ItemPool": [
@@ -350,7 +350,7 @@
 				{
 					"Effect": "attackSpeed",
 					"IsMultiplicative": false,
-					"EffectValue": 0.5
+					"EffectValue": 0.3
 				}
 			],
 			"IsStackable": true,
@@ -360,7 +360,7 @@
 		},
 		{
 			"ItemName": "Black Bunny Daifuku",
-			"ItemDescription": "+1 AS",
+			"ItemDescription": "+0.5 AS",
 			"ItemIconPath": "black_bunny_daifuku",
 			"ItemType": "Stats",
 			"ItemPool": [
@@ -371,7 +371,7 @@
 				{
 					"Effect": "attackSpeed",
 					"IsMultiplicative": false,
-					"EffectValue": 1
+					"EffectValue": 0.5
 				}
 			],
 			"IsStackable": true,
@@ -408,7 +408,7 @@
 		},
 		{
 			"ItemName": "Daifu-two",
-			"ItemDescription": "+2 projectile\n-1 AS",
+			"ItemDescription": "+2 projectile\n-0.5 AS",
 			"ItemIconPath": "daifu_two",
 			"ItemType": "Projectile",
 			"ItemPool": [
@@ -425,7 +425,7 @@
 				{
 					"Effect": "attackSpeed",
 					"IsMultiplicative": false,
-					"EffectValue": -1
+					"EffectValue": -0.5
 				}
 			],
 			"IsStackable": false,

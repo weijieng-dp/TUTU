@@ -26,6 +26,7 @@ enum class EnemyType {
 // Enum for the different types unlock conditions
 enum class UnlockType {
 	ENEMY = 0,				// Enemy killed unlocks
+	MEDIUM_ENEMY,			// Medium enemy killed unlocks
 	TILE,					// Tile placed unlocks
 	ITEM,					// Item picked up unlocks
 	LOSE,					// Lose counter unlocks
@@ -159,7 +160,11 @@ public:
 
 	bool IsEnemyPrefabUnlocked(const std::string& prefabName) const;
 
+	bool IsEnemyOfType(const std::string& prefabName, EnemyType type) const;
+
 	std::vector<EnemyType> GetUnlockedEnemyTypes() const;
+
+	std::vector<std::string> GetUnlockedEnemyPrefabs() const;
 
 	std::queue<Achievement> popUpQueue;			// Achievement popup queue
 
@@ -193,7 +198,9 @@ private:
 	std::unordered_map<UnlockType, int> unlockTracker		
 	{
 		{UnlockType::ENEMY, 0},
+		{UnlockType::MEDIUM_ENEMY, 0},
 		{UnlockType::TILE, 0},
+		{UnlockType::ITEM, 0},
 		{UnlockType::LOSE, 0},
 		{UnlockType::WIN, 0},
 		{UnlockType::ENDGAME, 0}
@@ -203,7 +210,9 @@ private:
 	std::unordered_map<UnlockType, int> rollbackTracker
 	{
 		{UnlockType::ENEMY, 0},
+		{UnlockType::MEDIUM_ENEMY, 0},
 		{UnlockType::TILE, 0},
+		{UnlockType::ITEM, 0},
 		{UnlockType::LOSE, 0},
 		{UnlockType::WIN, 0},
 		{UnlockType::ENDGAME, 0}

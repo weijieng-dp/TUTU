@@ -182,8 +182,15 @@ void EnemySpawnerScript::RefreshWaveAvailability() {
 			availableWeights.push_back(waveInfo->enemiesWeight[i]);
 		}
 	}
-	
-	availableEnemyDist = std::discrete_distribution<>(availableWeights.begin(), availableWeights.end());
+
+	if (availableEnemiesPrefab.empty()) {
+		availableEnemiesPrefab = achievementManager.GetUnlockedEnemyPrefabs();
+		availableWeights.assign(availableEnemiesPrefab.size(), 1.f);
+	}
+
+	if (!availableWeights.empty()) {
+		availableEnemyDist = std::discrete_distribution<>(availableWeights.begin(), availableWeights.end());
+	}
 }
 
 void EnemySpawnerScript::SpawnEnemies(Registry& registry) {

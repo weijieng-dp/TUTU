@@ -139,8 +139,6 @@ bool MapManager::LoadWaveData() {
 		wi.spawnDelay = w["spawnDelay"].GetFloat();
 		wi.waveDelay = w["waveDelay"].GetFloat();
 
-		wi.enemyDistribution = std::discrete_distribution<>(wi.enemiesWeight.begin(), wi.enemiesWeight.end());
-
 		waves.push_back(wi);
 	}
 	return true;
@@ -212,7 +210,7 @@ void MapManager::GenerateTileOffers() {
 
 	for (size_t i{}; i < n; ++i) {
 		currentTileOffers[i].tileData = &allTiles[candidates[i]];			// generate a new tile archetype
-		currentTileOffers[i].prefabIndex = GeneratePrefab(rng);		// generates the prefab to use
+		currentTileOffers[i].prefabIndex = GeneratePrefab(rng, *currentTileOffers[i].tileData);	// generates the prefab to use
 		currentTileOffers[i].enemyType = GenerateEnemyType(rng);			// generate a new enemy type
 		currentTileOffers[i].gimmickType = GenerateGimmickType(rng);		// generate a new gimmick type
 		currentTileOffers[i].itemTier = GenerateItemTier(					// generate a new item tier
@@ -853,11 +851,26 @@ ItemTier MapManager::GenerateItemTier(GimmickType gimmick, const TileData& tile,
 	return static_cast<ItemTier>(finalTier);
 }
 
-int MapManager::GeneratePrefab(std::mt19937& rng, float weight) {
-	std::uniform_real_distribution<float> dist(0.f, 1.f);
-	float r{ dist(rng) };
-	if (r < weight) return 0;
-	else return 1;
+int MapManager::GeneratePrefab(std::mt19937& rng, const TileData& tileData) {
+	const int prefabCount{ static_cast<int>(tileData.prefabsName.size()) };
+	if (prefabCount <= 1) return 0;
+
+	int lastPrefabIndex{ -1 };
+	for (auto it = tileInstances.rbegin(); it != tileInstances.rend(); ++it) {
+		if (it->tileData == &tileData) {
+			lastPrefabIndex = it->prefabIndex;
+			break;
+		}
+	}
+
+	if (lastPrefabIndex >= 0 && lastPrefabIndex < prefabCount) {
+		std::uniform_int_distribution<int> dist(0, prefabCount - 2);
+		int pick{ dist(rng) };
+		return (pick >= lastPrefabIndex) ? pick + 1 : pick;
+	}
+
+	std::uniform_int_distribution<int> dist(0, prefabCount - 1);
+	return dist(rng);
 }
 
 void MapManager::ClearTileChoices() { std::fill(currentTileOffers.begin(), currentTileOffers.end(), TileChoice()); }

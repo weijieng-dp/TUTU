@@ -103,6 +103,11 @@ add_subdirectory(src/Scripts)
 add_subdirectory(src/CoreLib)
 add_subdirectory(src/GetMeOutOfHell)
 
+if(NOT ANDROID)
+    enable_testing()
+    add_subdirectory(tests)
+endif()
+
 
 if (MSVC)
     target_compile_options(Scripts PRIVATE
