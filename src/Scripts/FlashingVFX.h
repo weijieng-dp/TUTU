@@ -130,6 +130,14 @@ public:
     GameObject target;
     GameObject additionalTarget;
 
+    /*!
+     * \brief
+     *   When true, every sprite on this entity or its descendants that also has
+     *   an AnimatorComponent is flashed, on top of target and additionalTarget.
+     *   This covers enemies that swap between several animation objects.
+     */
+    bool autoCollectAnimated{ true };
+
     REFLECTABLE_PROPERTIES;
 
 private:
@@ -141,9 +149,19 @@ private:
 
     /*!
      * \brief
-     *   Original sprite color before flashing begins.
+     *   A flashed sprite and the color it returns to when flashing ends.
      */
-    Color originalColor{ 1.f, 1.f, 1.f, 1.f };
+    struct FlashSprite {
+        SpriteRendererComponent* sprite{ nullptr };
+        Color originalColor{ 1.f, 1.f, 1.f, 1.f };
+    };
+
+    /*!
+     * \brief
+     *   Finds the sprites to flash from target, additionalTarget and,
+     *   if enabled, every animated sprite in the hierarchy.
+     */
+    void CollectSprites(Registry& registry);
 
     /*!
      * \brief
@@ -165,9 +183,9 @@ private:
 
     /*!
      * \brief
-     *   Cached pointer to the target's SpriteRendererComponent.
+     *   Cached sprites to flash, each with its own original color.
      */
-    std::vector<SpriteRendererComponent*> sprites;
+    std::vector<FlashSprite> sprites;
 };
 
 /*!
@@ -178,6 +196,7 @@ REFL_AUTO(
     type(FlashingVFX),
     field(target),
     field(additionalTarget),
+    field(autoCollectAnimated),
     field(blinkTotalTime),
     field(blinkInterval),
     field(blinkPeakHold),
