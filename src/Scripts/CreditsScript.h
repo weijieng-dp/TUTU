@@ -47,6 +47,15 @@ public:
 
 	/*!
 	* \brief
+	*    Target scrollParent relativePos.y at which the credits automatically fade
+	*    back to MainMenu. When <= 0, the end position is computed automatically
+	*    from the lowest child under scrollParent so it fades out right after the
+	*    last line clears the top of the screen.
+	*/
+	float endScrollY = 0.0f;
+
+	/*!
+	* \brief
 	*    Resets runtime exit state when the Credits scene starts.
 	* \param[in] registry - The ECS registry.
 	*/
@@ -73,12 +82,15 @@ public:
 	REFLECTABLE_PROPERTIES;
 
 private:
-	bool hasTriggeredExit = false; /*!< Prevents triggering FadeToBlack more than once. */
+	float computedEndScrollY = 0.0f;  /*!< Auto-calculated or overridden end Y position. */
+	bool hasEndScrollY = false;       /*!< True when an auto-fade end Y is available. */
+	bool hasTriggeredExit = false;    /*!< Prevents triggering FadeToBlack more than once. */
 };
 
 REFL_AUTO(
 	type(CreditsScript),
 	field(fadeGameObject),
 	field(scrollParent),
-	field(scrollSpeed)
+	field(scrollSpeed),
+	field(endScrollY)
 )
