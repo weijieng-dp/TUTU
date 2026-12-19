@@ -1,3 +1,11 @@
+/*!
+@file       SoundVariant.cpp
+@date       19/12/2026
+@brief      Implements the SoundVariant shuffle-bag and cooldown selector.
+
+Copyright (C) 2026 DigiPen Institute of Technology. All rights reserved.
+
+*//*______________________________________________________________________*/
 #include "SoundVariant.h"
 #include <algorithm>
 #include <numeric>

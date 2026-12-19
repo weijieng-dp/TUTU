@@ -170,11 +170,61 @@ public:
     */
     float mobileOffsetScale = 0.5f;
 
+    /*!
+    * \brief
+    *    Default duration of the camera shake triggered when the player takes damage,
+    *    in seconds.
+    *
+    * \return
+    *    [float] The damage shake duration in seconds.
+    */
     float damageShakeDuration = 0.25f;
+
+    /*!
+    * \brief
+    *    Default peak displacement amplitude of the damage camera shake in world units.
+    *
+    * \return
+    *    [float] The damage shake amplitude in world units.
+    */
     float damageShakeAmplitude = 28.f;
+
+    /*!
+    * \brief
+    *    Oscillation frequency of the damage camera shake in radians per second.
+    *
+    * \return
+    *    [float] The damage shake frequency.
+    */
     float damageShakeFrequency = 35.f;
+
+    /*!
+    * \brief
+    *    Peak opacity of the full-screen red damage overlay during a damage shake.
+    *    Range: 0 to 1.
+    *
+    * \return
+    *    [float] The maximum alpha of the damage overlay.
+    */
     float damageOverlayMaxAlpha = 0.22f;
+
+    /*!
+    * \brief
+    *    Fraction of the damage shake duration spent fading the red overlay in
+    *    before fading back out over the remaining duration.
+    *
+    * \return
+    *    [float] The fade-in ratio in the range [0, 1].
+    */
     float damageOverlayFadeInRatio = 0.2f;
+
+    /*!
+    * \brief
+    *    Base RGBA tint applied to the full-screen damage overlay sprite.
+    *
+    * \return
+    *    [Color] The damage overlay tint color.
+    */
     Color damageOverlayColor{ 0.85f, 0.08f, 0.08f, 1.f };
 
     /*!
@@ -363,7 +413,26 @@ public:
     */
     void OnPlayerDoorExit(Registry& registry, EntityRegistry::Entity doorColliderEntity);
 
+    /*!
+    * \brief
+    *    Starts or extends a frame-rate-independent camera shake with quadratic decay.
+    *    If a shake is already active, preserves the stronger remaining amplitude and
+    *    extends the remaining timer.
+    *
+    * \param
+    *    amplitude - peak displacement amplitude in world units.
+    * \param
+    *    duration - shake duration in seconds.
+    * \param
+    *    frequency - oscillation frequency; negative values use damageShakeFrequency.
+    */
     void TriggerShake(float amplitude, float duration, float frequency = -1.f);
+
+    /*!
+    * \brief
+    *    Triggers the default player damage camera shake and enables the synced
+    *    full-screen red damage overlay.
+    */
     void TriggerDamageShake();
 
     REFLECTABLE_PROPERTIES;
@@ -494,19 +563,45 @@ private:
     Vec2 ClampToTileBounds(Vec2 position, Vec2 viewportHalf, Vec2 minBounds, Vec2 maxBounds,
         bool hasBlockedSquare, Vec2 blockedMin, Vec2 blockedMax) const;
 
+    /*!
+    * \brief
+    *    Advances the active camera shake timer and updates shakeOffset using
+    *    quadratic decay and dual-axis sine oscillation.
+    *
+    * \param
+    *    dt - delta time since last frame in seconds.
+    */
     void UpdateShake(float dt);
+
+    /*!
+    * \brief
+    *    Lazily creates the full-screen DamageOverlay UI sprite on the
+    *    Transparent UI layer if it does not already exist in the scene.
+    *
+    * \param
+    *    registry - reference to the ECS registry.
+    */
     void EnsureDamageOverlay(Registry& registry);
+
+    /*!
+    * \brief
+    *    Updates the damage overlay sprite's visibility and alpha in sync with
+    *    the active shake timer using smoothstep fade-in and fade-out.
+    *
+    * \param
+    *    registry - reference to the ECS registry.
+    */
     void UpdateDamageOverlay(Registry& registry);
 
-    float shakeDuration = 0.f;
-    float shakeTimer = 0.f;
-    float shakeAmplitude = 0.f;
-    float shakeFrequency = 35.f;
-    float shakePhaseX = 0.f;
-    float shakePhaseY = 0.f;
-    Vec2 shakeOffset{};
-    bool damageOverlayActive = false;
-    EntityRegistry::Entity damageOverlayEntity = 0;
+    float shakeDuration = 0.f;                          /*!< Total duration of the current shake in seconds. */
+    float shakeTimer = 0.f;                             /*!< Remaining time on the active shake in seconds. */
+    float shakeAmplitude = 0.f;                         /*!< Peak displacement of the active shake in world units. */
+    float shakeFrequency = 35.f;                        /*!< Active oscillation frequency. */
+    float shakePhaseX = 0.f;                            /*!< Current horizontal oscillation phase. */
+    float shakePhaseY = 0.f;                            /*!< Current vertical oscillation phase. */
+    Vec2 shakeOffset{};                                 /*!< Current world-space shake offset applied to camera transform. */
+    bool damageOverlayActive = false;                   /*!< True while the red damage overlay is actively fading. */
+    EntityRegistry::Entity damageOverlayEntity = 0;     /*!< Cached entity ID of the full-screen DamageOverlay sprite. */
 
 };
 REFL_AUTO(
