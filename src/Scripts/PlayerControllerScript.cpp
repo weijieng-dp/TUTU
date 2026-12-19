@@ -349,6 +349,15 @@ void PlayerControllerScript::OnDamageTaken(int)
 		playerAnimator->currAnim = PlayerDamage;
 		playerAnimator->currAnim->doLooping = false;
 		GetComponent<FlashingVFX>(*CEO::Get<Registry>())->StartFlashing();
+		Registry* reg = CEO::Get<Registry>();
+		for (Registry::Entity camEntity : reg->GetEntitiesWithComponent<CameraControllerScript>())
+		{
+			if (CameraControllerScript* cam = reg->GetComponent<CameraControllerScript>(camEntity))
+			{
+				cam->TriggerDamageShake();
+				break;
+			}
+		}
 		//GetComponent<AudioComponent>(*CEO::Get<Registry>())->audio->Play();
 		int rand = std::rand() % 3;
 		std::vector<std::string> playerDamagePath{
