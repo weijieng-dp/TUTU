@@ -2271,7 +2271,7 @@ void Editor::RuntimeToolbar(Registry& , ComponentRegistry&){
 
             if (ImGui::Button("Play")){
                 if (sceneName.empty()) {
-					sceneName = "Landing Page";
+					sceneName = "SplashSchool";
                     CEO::Instance().GetManager<SceneManager>()->QueueSceneAction(sceneName, SceneManager::CHANGE);
                 }
                 state = EditorState::Play;
