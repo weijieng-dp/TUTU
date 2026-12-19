@@ -23,6 +23,7 @@ Copyright (C) 2026 DigiPen Institute of Technology. All rights reserved.
 #include "ChangeScene.h"
 #include "CollisionCallbackTestScript.h"
 #include "ConfirmSceneScript.h"
+#include "CreditsScript.h"
 #include "DialogueScript.h"
 #include "DoorManipulationScript.h"
 #include "EnemyCollisionScript.h"
@@ -61,6 +62,7 @@ Copyright (C) 2026 DigiPen Institute of Technology. All rights reserved.
 #include "RotateController.h"
 #include "ShootScript.h"
 #include "SimpleAudioScript.h"
+#include "SplashScreenScript.h"
 #include "StackTestScript.h"
 #include "StampManagerScript.h"
 #include "TileManagerScript.h"
@@ -104,6 +106,7 @@ RegisterNativeComponentMacro(CameraControllerScript);
 RegisterNativeComponentMacro(ChangeScene);
 RegisterNativeComponentMacro(CollisionCallbackTestScript);
 RegisterNativeComponentMacro(ConfirmSceneScript);
+RegisterNativeComponentMacro(CreditsScript);
 RegisterNativeComponentMacro(DialogueScript);
 RegisterNativeComponentMacro(DoorManipulationScript);
 RegisterNativeComponentMacro(EnemyCollisionScript);
@@ -142,6 +145,7 @@ RegisterNativeComponentMacro(ProjectileScript);
 RegisterNativeComponentMacro(RotateController);
 RegisterNativeComponentMacro(ShootScript);
 RegisterNativeComponentMacro(SimpleAudioScript);
+RegisterNativeComponentMacro(SplashScreenScript);
 RegisterNativeComponentMacro(StackTestScript);
 RegisterNativeComponentMacro(StampManagerScript);
 RegisterNativeComponentMacro(TileManagerScript);
@@ -182,6 +186,8 @@ componentRegistry.UnregisterComponent("CollisionCallbackTestScript");
 registry.EraseComponentStorage(std::type_index(typeid(CollisionCallbackTestScript)));
 componentRegistry.UnregisterComponent("ConfirmSceneScript");
 registry.EraseComponentStorage(std::type_index(typeid(ConfirmSceneScript)));
+componentRegistry.UnregisterComponent("CreditsScript");
+registry.EraseComponentStorage(std::type_index(typeid(CreditsScript)));
 componentRegistry.UnregisterComponent("DialogueScript");
 registry.EraseComponentStorage(std::type_index(typeid(DialogueScript)));
 componentRegistry.UnregisterComponent("DoorManipulationScript");
@@ -258,6 +264,8 @@ componentRegistry.UnregisterComponent("ShootScript");
 registry.EraseComponentStorage(std::type_index(typeid(ShootScript)));
 componentRegistry.UnregisterComponent("SimpleAudioScript");
 registry.EraseComponentStorage(std::type_index(typeid(SimpleAudioScript)));
+componentRegistry.UnregisterComponent("SplashScreenScript");
+registry.EraseComponentStorage(std::type_index(typeid(SplashScreenScript)));
 componentRegistry.UnregisterComponent("StackTestScript");
 registry.EraseComponentStorage(std::type_index(typeid(StackTestScript)));
 componentRegistry.UnregisterComponent("StampManagerScript");

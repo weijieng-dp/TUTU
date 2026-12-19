@@ -5,7 +5,7 @@
 			"Height": 900,
 			"Title": "TUTU the depressed",
 			"BGM": "mainost.wav",
-			"EntryScene": "Landing Page",
+			"EntryScene": "SplashSchool",
 			"Fullscreen": false,
 			"Lose Focus when Alt Tabbed": true
 		}
